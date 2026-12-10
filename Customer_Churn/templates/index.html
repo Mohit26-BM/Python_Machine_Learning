@@ -1,389 +1,122 @@
-<!DOCTYPE html>
-<html lang="en">
-   <head>
-      <meta charset="UTF-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <title>ChurnGuard — Customer Churn Prediction</title>
-      <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-      <link rel="stylesheet" href="{{ url_for('static', filename='css/landing.css') }}">
-      <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
-   </head>
-   <body>
-      <!-- ═══════════════════════════════════════════════
-         LANDING SECTIONS
-         ════════════════════════════════════════════════ -->
-      <!-- Hero -->
-      <nav class="lp-nav">
-         <div class="lp-nav-inner">
-            <a href="/" class="nav-brand">
-            <img src="{{ url_for('static', filename='favicon.ico') }}" 
-               style="width:24px; height:24px; margin-right:8px; vertical-align:middle;">
-            ChurnGuard
-            </a>
-            <div class="lp-nav-links">
-               <a href="/history" class="lp-nav-link">History</a>
-               <a href="/dashboard" class="lp-nav-link">Summary</a>
-            </div>
-         </div>
-      </nav>
-      <section class="lp-hero">
-         <div class="lp-hero-inner">
-            <div class="lp-badge">ML-Powered · {{ model_name }} · catches {{ '%.0f' % (metrics.recall * 100) }}% of churners</div>
-            <h1 class="lp-title">
-               Predict Customer<br>
-               <span class="lp-accent">Churn Risk</span><br>
-               Before It Happens
-            </h1>
-            <p class="lp-sub">
-               Enter customer account and service details to instantly predict
-               whether a customer is likely to churn — powered by a machine learning
-               model trained on telecom customer data.
-            </p>
-            <a href="#predict-form" class="lp-btn">Check Churn Risk ↓</a>
-         </div>
-         <div class="lp-cards">
-            <div class="lp-stat">
-               <div class="lp-stat-val">{{ '%.0f' % (metrics.recall * 100) }}%</div>
-               <div class="lp-stat-label">Churners Caught</div>
-            </div>
-            <div class="lp-stat">
-               <div class="lp-stat-val">{{ "{:,}".format(rows) }}</div>
-               <div class="lp-stat-label">Customer Records</div>
-            </div>
-            <div class="lp-stat">
-               <div class="lp-stat-val">19</div>
-               <div class="lp-stat-label">Features Used</div>
-            </div>
-         </div>
-      </section>
-      <!-- Features -->
-      <section class="lp-section lp-white">
-         <div class="lp-inner">
-            <div class="lp-tag">How It Works</div>
-            <h2 class="lp-heading">What Drives Customer Churn?</h2>
-            <p class="lp-desc">
-               The model analyses 19 customer attributes across account info,
-               service subscriptions, and billing to estimate churn probability.
-            </p>
-            <div class="lp-feature-grid">
-               <div class="lp-feature">
-                  <div class="lp-fi">
-                     <svg viewBox="0 0 24 24" fill="none" stroke="#667eea" stroke-width="1.8" width="32" height="32">
-                        <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/>
-                        <rect x="9" y="3" width="6" height="4" rx="1"/>
-                        <path d="M9 12h6M9 16h4"/>
-                     </svg>
-                  </div>
-                  <h3>Account Details</h3>
-                  <p>Tenure, contract type, and billing method — longer contracts strongly reduce churn likelihood</p>
-               </div>
-               <div class="lp-feature">
-                  <div class="lp-fi">
-                     <svg viewBox="0 0 24 24" fill="none" stroke="#667eea" stroke-width="1.8" width="32" height="32">
-                        <circle cx="12" cy="12" r="10"/>
-                        <path d="M2 12h20M12 2a15.3 15.3 0 010 20M12 2a15.3 15.3 0 000 20"/>
-                     </svg>
-                  </div>
-                  <h3>Internet Services</h3>
-                  <p>Fiber optic customers churn more frequently — security and backup services help retention</p>
-               </div>
-               <div class="lp-feature">
-                  <!-- Phone Services -->
-                  <div class="lp-fi">
-                     <svg viewBox="0 0 24 24" fill="none" stroke="#667eea" stroke-width="1.8" width="32" height="32">
-                        <path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6A19.79 19.79 0 012.12 4.18 2 2 0 014.11 2h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 16.92z"/>
-                     </svg>
-                  </div>
-                  <h3>Phone Services</h3>
-                  <p>Phone service and multiple lines subscription patterns affect churn probability</p>
-               </div>
-               <div class="lp-feature">
-                  <div class="lp-fi">
-                     <svg viewBox="0 0 24 24" fill="none" stroke="#667eea" stroke-width="1.8" width="32" height="32">
-                        <rect x="2" y="5" width="20" height="14" rx="2"/>
-                        <path d="M2 10h20"/>
-                        <path d="M6 15h4"/>
-                     </svg>
-                  </div>
-                  <h3>Billing</h3>
-                  <p>Monthly and total charges, paperless billing, and payment method all carry predictive weight</p>
-               </div>
-               <div class="lp-feature">
-                  <!-- Demographics -->
-                  <div class="lp-fi">
-                     <svg viewBox="0 0 24 24" fill="none" stroke="#667eea" stroke-width="1.8" width="32" height="32">
-                        <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/>
-                        <circle cx="12" cy="7" r="4"/>
-                     </svg>
-                  </div>
-                  <h3>Demographics</h3>
-                  <p>Senior citizen status, partner, and dependents influence churn risk significantly</p>
-               </div>
-               <div class="lp-feature">
-                  <div class="lp-fi">
-                     <svg viewBox="0 0 24 24" fill="none" stroke="#667eea" stroke-width="1.8" width="32" height="32">
-                        <rect x="2" y="3" width="20" height="14" rx="2"/>
-                        <path d="M8 21h8M12 17v4"/>
-                     </svg>
-                  </div>
-                  <h3>Add-on Services</h3>
-                  <p>Streaming TV, movies, tech support, and device protection usage patterns</p>
-               </div>
-            </div>
-         </div>
-      </section>
-      <!-- Model Comparison -->
-      <section class="lp-section lp-light">
-         <div class="lp-inner">
-            <div class="lp-tag">Model Performance</div>
-            <h2 class="lp-heading">How Good Is It?</h2>
-            <p class="lp-desc">
-               Measured on customers the model never saw. It is tuned to catch churners, so it
-               accepts more false alarms than a model tuned for accuracy.
-            </p>
-            <div class="lp-table-wrap">
-               <table class="lp-table">
-                  <thead>
-                     <tr>
-                        <th>Metric</th>
-                        <th>Result</th>
-                        <th>Meaning</th>
-                     </tr>
-                  </thead>
-                  <tbody>
-                     <tr class="lp-best">
-                        <td><strong>Recall</strong></td>
-                        <td><strong>{{ '%.0f' % (metrics.recall * 100) }}%</strong></td>
-                        <td><strong>Share of churners the model catches</strong></td>
-                     </tr>
-                     <tr>
-                        <td>Precision</td>
-                        <td>{{ '%.0f' % (metrics.precision * 100) }}%</td>
-                        <td>Share of churn warnings that are right</td>
-                     </tr>
-                     <tr>
-                        <td>F1 score</td>
-                        <td>{{ '%.2f' % metrics.f1 }}</td>
-                        <td>Balance of recall and precision</td>
-                     </tr>
-                     <tr>
-                        <td>ROC AUC</td>
-                        <td>{{ '%.2f' % metrics.roc_auc }}</td>
-                        <td>How well it ranks customers by risk</td>
-                     </tr>
-                     <tr>
-                        <td>Accuracy</td>
-                        <td>{{ '%.1f' % (metrics.accuracy * 100) }}%</td>
-                        <td>Always answering "No Churn" scores {{ '%.1f' % (baseline * 100) }}%</td>
-                     </tr>
-                  </tbody>
-               </table>
-            </div>
-         </div>
-      </section>
-      <!-- Risk Levels -->
-      <section class="lp-section lp-white">
-         <div class="lp-inner">
-            <div class="lp-tag">Risk Classification</div>
-            <h2 class="lp-heading">Churn Risk Levels</h2>
-            <p class="lp-desc">Every prediction includes a churn probability and risk classification to guide retention efforts.</p>
-            <div class="lp-risk-grid">
-               <div class="lp-risk lp-risk-low">
-                  <div class="lp-risk-name">Low Risk</div>
-                  <div class="lp-risk-range">Below {{ churn_from }}%</div>
-                  <div class="lp-risk-note">Long tenure, annual contract, low monthly charges</div>
-               </div>
-               <div class="lp-risk lp-risk-medium">
-                  <div class="lp-risk-name">Medium Risk</div>
-                  <div class="lp-risk-range">{{ churn_from }}% – 60%</div>
-                  <div class="lp-risk-note">Month-to-month contract, moderate charges</div>
-               </div>
-               <div class="lp-risk lp-risk-high">
-                  <div class="lp-risk-name">High Risk</div>
-                  <div class="lp-risk-range">60% – 80%</div>
-                  <div class="lp-risk-note">New customer, fiber optic, no add-on services</div>
-               </div>
-               <div class="lp-risk lp-risk-very-high">
-                  <div class="lp-risk-name">Critical Risk</div>
-                  <div class="lp-risk-range">Above 80%</div>
-                  <div class="lp-risk-note">Electronic check, no security, month-to-month</div>
-               </div>
-            </div>
-         </div>
-      </section>
-      <!-- ═══════════════════════════════════════════════
-         ORIGINAL PREDICT FORM — unchanged
-         ════════════════════════════════════════════════ -->
-      <div class="container" id="predict-form">
-         <p class="subtitle">Enter customer details to predict churn probability</p>
-         <form id="churnForm" class="form-grid" style="grid-template-columns: repeat(4, 1fr);">
-            <div class="form-group">
-               <label for="gender">Gender</label>
-               <select id="gender" required>
-                  <option value="">Select</option>
-                  <option value="Male">Male</option>
-                  <option value="Female">Female</option>
-               </select>
-            </div>
-            <div class="form-group">
-               <label for="SeniorCitizen">Senior Citizen</label>
-               <select id="SeniorCitizen" required>
-                  <option value="0">No</option>
-                  <option value="1">Yes</option>
-               </select>
-            </div>
-            <div class="form-group">
-               <label for="Partner">Partner</label>
-               <select id="Partner" required>
-                  <option value="">Select</option>
-                  <option value="Yes">Yes</option>
-                  <option value="No">No</option>
-               </select>
-            </div>
-            <div class="form-group">
-               <label for="Dependents">Dependents</label>
-               <select id="Dependents" required>
-                  <option value="">Select</option>
-                  <option value="Yes">Yes</option>
-                  <option value="No">No</option>
-               </select>
-            </div>
-            <div class="form-group">
-               <label for="tenure">Tenure (months)</label>
-               <input type="number" id="tenure" min="0" max="72" required>
-            </div>
-            <div class="form-group">
-               <label for="PhoneService">Phone Service</label>
-               <select id="PhoneService" required>
-                  <option value="">Select</option>
-                  <option value="Yes">Yes</option>
-                  <option value="No">No</option>
-               </select>
-            </div>
-            <div class="form-group">
-               <label for="MultipleLines">Multiple Lines</label>
-               <select id="MultipleLines" required>
-                  <option value="">Select</option>
-                  <option value="Yes">Yes</option>
-                  <option value="No">No</option>
-                  <option value="No phone service">No phone service</option>
-               </select>
-            </div>
-            <div class="form-group">
-               <label for="InternetService">Internet Service</label>
-               <select id="InternetService" required>
-                  <option value="">Select</option>
-                  <option value="DSL">DSL</option>
-                  <option value="Fiber optic">Fiber optic</option>
-                  <option value="No">No</option>
-               </select>
-            </div>
-            <div class="form-group">
-               <label for="OnlineSecurity">Online Security</label>
-               <select id="OnlineSecurity" required>
-                  <option value="">Select</option>
-                  <option value="Yes">Yes</option>
-                  <option value="No">No</option>
-                  <option value="No internet service">No internet service</option>
-               </select>
-            </div>
-            <div class="form-group">
-               <label for="OnlineBackup">Online Backup</label>
-               <select id="OnlineBackup" required>
-                  <option value="">Select</option>
-                  <option value="Yes">Yes</option>
-                  <option value="No">No</option>
-                  <option value="No internet service">No internet service</option>
-               </select>
-            </div>
-            <div class="form-group">
-               <label for="DeviceProtection">Device Protection</label>
-               <select id="DeviceProtection" required>
-                  <option value="">Select</option>
-                  <option value="Yes">Yes</option>
-                  <option value="No">No</option>
-                  <option value="No internet service">No internet service</option>
-               </select>
-            </div>
-            <div class="form-group">
-               <label for="TechSupport">Tech Support</label>
-               <select id="TechSupport" required>
-                  <option value="">Select</option>
-                  <option value="Yes">Yes</option>
-                  <option value="No">No</option>
-                  <option value="No internet service">No internet service</option>
-               </select>
-            </div>
-            <div class="form-group">
-               <label for="StreamingTV">Streaming TV</label>
-               <select id="StreamingTV" required>
-                  <option value="">Select</option>
-                  <option value="Yes">Yes</option>
-                  <option value="No">No</option>
-                  <option value="No internet service">No internet service</option>
-               </select>
-            </div>
-            <div class="form-group">
-               <label for="StreamingMovies">Streaming Movies</label>
-               <select id="StreamingMovies" required>
-                  <option value="">Select</option>
-                  <option value="Yes">Yes</option>
-                  <option value="No">No</option>
-                  <option value="No internet service">No internet service</option>
-               </select>
-            </div>
-            <div class="form-group">
-               <label for="Contract">Contract</label>
-               <select id="Contract" required>
-                  <option value="">Select</option>
-                  <option value="Month-to-month">Month-to-month</option>
-                  <option value="One year">One year</option>
-                  <option value="Two year">Two year</option>
-               </select>
-            </div>
-            <div class="form-group">
-               <label for="PaperlessBilling">Paperless Billing</label>
-               <select id="PaperlessBilling" required>
-                  <option value="">Select</option>
-                  <option value="Yes">Yes</option>
-                  <option value="No">No</option>
-               </select>
-            </div>
-            <div class="form-group">
-               <label for="PaymentMethod">Payment Method</label>
-               <select id="PaymentMethod" required>
-                  <option value="">Select</option>
-                  <option value="Electronic check">Electronic check</option>
-                  <option value="Mailed check">Mailed check</option>
-                  <option value="Bank transfer (automatic)">Bank transfer (automatic)</option>
-                  <option value="Credit card (automatic)">Credit card (automatic)</option>
-               </select>
-            </div>
-            <div class="form-group">
-               <label for="MonthlyCharges">Monthly Charges ($)</label>
-               <input type="number" id="MonthlyCharges" step="0.01" min="0" max="1000" required>
-            </div>
-            <div class="form-group">
-               <label for="TotalCharges">Total Charges ($)</label>
-               <input type="number" id="TotalCharges" step="0.01" min="0" max="100000" required>
-            </div>
-            <div class="form-group full-width">
-               <button type="submit">Predict Churn</button>
-            </div>
-         </form>
+{% extends "base.html" %}
+{% block title %}ChurnGuard · Customer churn prediction{% endblock %}
+
+{% macro select(name, label, options) %}
+<label class="field">{{ label }}
+  <select id="{{ name }}" name="{{ name }}" required>
+    <option value="">Select</option>
+    {% for option in options %}<option value="{{ option }}">{{ option }}</option>{% endfor %}
+  </select>
+</label>
+{% endmacro %}
+
+{% block content %}
+<section class="intro">
+  <div>
+    <h1>Which customers are about to leave?</h1>
+    <p>Enter a customer's account details to estimate how likely they are to cancel.</p>
+  </div>
+  <dl class="stats">
+    <div><dt>Churners caught</dt><dd>{{ '%.0f' % (metrics.recall * 100) }}%</dd></div>
+    <div><dt>Warnings that are right</dt><dd>{{ '%.0f' % (metrics.precision * 100) }}%</dd></div>
+    <div><dt>Customer records</dt><dd>{{ "{:,}".format(rows) }}</dd></div>
+  </dl>
+</section>
+
+<div class="predict">
+  <form id="churnForm" class="card">
+    <div class="form-head">
+      <h2>Customer details</h2>
+      <button type="button" id="exampleBtn" class="link-btn">Fill with an example</button>
+    </div>
+
+    <fieldset>
+      <legend>Customer</legend>
+      <div class="fields">
+        {{ select("gender", "Gender", ["Female", "Male"]) }}
+        <label class="field">Senior citizen
+          <select id="SeniorCitizen" name="SeniorCitizen" required>
+            <option value="0">No</option>
+            <option value="1">Yes</option>
+          </select>
+        </label>
+        {{ select("Partner", "Partner", ["Yes", "No"]) }}
+        {{ select("Dependents", "Dependents", ["Yes", "No"]) }}
       </div>
-      <div class="result-wrapper">
-         <div class="loading">
-            <div class="spinner"></div>
-            <p>Analyzing customer data...</p>
-         </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Services</legend>
+      <div class="fields">
+        {{ select("PhoneService", "Phone service", ["Yes", "No"]) }}
+        {{ select("MultipleLines", "Multiple lines", ["Yes", "No", "No phone service"]) }}
+        {{ select("InternetService", "Internet service", ["DSL", "Fiber optic", "No"]) }}
+        {% for name, label in [("OnlineSecurity", "Online security"), ("OnlineBackup", "Online backup"),
+                               ("DeviceProtection", "Device protection"), ("TechSupport", "Tech support"),
+                               ("StreamingTV", "Streaming TV"), ("StreamingMovies", "Streaming movies")] %}
+          {{ select(name, label, ["Yes", "No", "No internet service"]) }}
+        {% endfor %}
       </div>
-      <div id="resultModal" class="modal">
-         <div class="modal-content">
-            <span class="close-btn">&times;</span>
-            <div id="modalResult"></div>
-         </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Account and billing</legend>
+      <div class="fields">
+        <label class="field">Tenure (months)
+          <input type="number" id="tenure" min="0" max="72" step="1" required>
+        </label>
+        {{ select("Contract", "Contract", ["Month-to-month", "One year", "Two year"]) }}
+        {{ select("PaperlessBilling", "Paperless billing", ["Yes", "No"]) }}
+        {{ select("PaymentMethod", "Payment method", ["Electronic check", "Mailed check",
+                  "Bank transfer (automatic)", "Credit card (automatic)"]) }}
+        <label class="field">Monthly charges ($)
+          <input type="number" id="MonthlyCharges" min="0" max="1000" step="0.01" required>
+        </label>
+        <label class="field">Total charges ($)
+          <input type="number" id="TotalCharges" min="0" max="100000" step="0.01" required>
+        </label>
       </div>
-      <script src="{{ url_for('static', filename='js/main.js') }}"></script>
-   </body>
-</html>
+    </fieldset>
+
+    <button type="submit" class="primary">Predict churn</button>
+  </form>
+
+  <aside id="result" class="card result" aria-live="polite" data-threshold="{{ churn_from }}">
+    <h2>Result</h2>
+    <p class="muted">Fill in the details and press <strong>Predict churn</strong>.</p>
+  </aside>
+</div>
+
+<section class="about">
+  <div class="card">
+    <h2>How good is it?</h2>
+    <p class="muted">Measured on customers the model never saw ({{ model_name }}). It is tuned to catch churners, so it accepts more false alarms.</p>
+    <table>
+      <tbody>
+        <tr><th>Recall: churners caught</th><td>{{ '%.0f' % (metrics.recall * 100) }}%</td></tr>
+        <tr><th>Precision: warnings that are right</th><td>{{ '%.0f' % (metrics.precision * 100) }}%</td></tr>
+        <tr><th>F1 score</th><td>{{ '%.2f' % metrics.f1 }}</td></tr>
+        <tr><th>ROC AUC</th><td>{{ '%.2f' % metrics.roc_auc }}</td></tr>
+        <tr><th>Accuracy (always "No Churn" scores {{ '%.1f' % (baseline * 100) }}%)</th><td>{{ '%.1f' % (metrics.accuracy * 100) }}%</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="card">
+    <h2>Risk levels</h2>
+    <p class="muted">From the churn probability. Medium and above is predicted to churn.</p>
+    <table>
+      <tbody>
+        <tr><th><span class="badge badge-low">Low</span></th><td>below {{ churn_from }}%</td></tr>
+        <tr><th><span class="badge badge-medium">Medium</span></th><td>{{ churn_from }}% to 60%</td></tr>
+        <tr><th><span class="badge badge-high">High</span></th><td>60% to 80%</td></tr>
+        <tr><th><span class="badge badge-critical">Critical</span></th><td>80% and above</td></tr>
+      </tbody>
+    </table>
+    <p class="muted">Short tenure, month-to-month contracts, fiber optic internet and electronic check payments go with higher churn.</p>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+{% endblock %}

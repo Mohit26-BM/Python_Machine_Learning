@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}ChurnGuard{% endblock %}</title>
+  <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="/"><img src="{{ url_for('static', filename='favicon.ico') }}" alt="">ChurnGuard</a>
+      <nav>
+        <a href="/" {% if request.path == '/' %}aria-current="page"{% endif %}>Predict</a>
+        <a href="/history" {% if request.path == '/history' %}aria-current="page"{% endif %}>History</a>
+        <a href="/dashboard" {% if request.path == '/dashboard' %}aria-current="page"{% endif %}>Summary</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    {% block content %}{% endblock %}
+  </main>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

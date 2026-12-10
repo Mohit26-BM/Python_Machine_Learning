@@ -1,95 +1,85 @@
-const modal = document.getElementById("resultModal");
-const modalResult = document.getElementById("modalResult");
+const form = document.getElementById("churnForm");
+const result = document.getElementById("result");
+const submitBtn = form.querySelector("button[type=submit]");
+const field = (id) => document.getElementById(id);
 
-document.querySelector(".close-btn").onclick = () => {
-  modal.style.display = "none";
-};
+const NUMBERS = ["SeniorCitizen", "tenure", "MonthlyCharges", "TotalCharges"];
+const ADD_ONS = ["OnlineSecurity", "OnlineBackup", "DeviceProtection", "TechSupport", "StreamingTV", "StreamingMovies"];
 
-window.onclick = (e) => {
-  if (e.target === modal) {
-    modal.style.display = "none";
-  }
-};
+// A missing phone or internet service decides the fields that depend on it.
+function syncDependent(parent, children, noValue) {
+  const without = field(parent).value === "No";
+  children.forEach((id) => {
+    const child = field(id);
+    if (without) child.value = noValue;
+    else if (child.value === noValue) child.value = "";
+    child.disabled = without;
+  });
+}
+const syncPhone = () => syncDependent("PhoneService", ["MultipleLines"], "No phone service");
+const syncInternet = () => syncDependent("InternetService", ADD_ONS, "No internet service");
+field("PhoneService").addEventListener("change", syncPhone);
+field("InternetService").addEventListener("change", syncInternet);
 
-document.getElementById("churnForm").addEventListener("submit", async (e) => {
-  e.preventDefault();
-
-  const loading = document.querySelector(".loading");
-  const submitBtn = document.querySelector("#churnForm button");
-
-  loading.style.display = "block";
-  submitBtn.disabled = true;
-  submitBtn.innerText = "Predicting...";
-
-  const data = {
-    gender: document.getElementById("gender").value,
-    SeniorCitizen: parseInt(document.getElementById("SeniorCitizen").value),
-    Partner: document.getElementById("Partner").value,
-    Dependents: document.getElementById("Dependents").value,
-    tenure: parseInt(document.getElementById("tenure").value),
-    PhoneService: document.getElementById("PhoneService").value,
-    MultipleLines: document.getElementById("MultipleLines").value,
-    InternetService: document.getElementById("InternetService").value,
-    OnlineSecurity: document.getElementById("OnlineSecurity").value,
-    OnlineBackup: document.getElementById("OnlineBackup").value,
-    DeviceProtection: document.getElementById("DeviceProtection").value,
-    TechSupport: document.getElementById("TechSupport").value,
-    StreamingTV: document.getElementById("StreamingTV").value,
-    StreamingMovies: document.getElementById("StreamingMovies").value,
-    Contract: document.getElementById("Contract").value,
-    PaperlessBilling: document.getElementById("PaperlessBilling").value,
-    PaymentMethod: document.getElementById("PaymentMethod").value,
-    MonthlyCharges: parseFloat(document.getElementById("MonthlyCharges").value),
-    TotalCharges: parseFloat(document.getElementById("TotalCharges").value),
+field("exampleBtn").addEventListener("click", () => {
+  const example = {
+    gender: "Female", SeniorCitizen: 0, Partner: "No", Dependents: "No",
+    PhoneService: "Yes", MultipleLines: "No", InternetService: "Fiber optic",
+    OnlineSecurity: "No", OnlineBackup: "No", DeviceProtection: "No", TechSupport: "No",
+    StreamingTV: "Yes", StreamingMovies: "Yes", tenure: 2, Contract: "Month-to-month",
+    PaperlessBilling: "Yes", PaymentMethod: "Electronic check", MonthlyCharges: 95, TotalCharges: 190,
   };
+  field("PhoneService").value = example.PhoneService;
+  field("InternetService").value = example.InternetService;
+  syncPhone();
+  syncInternet();
+  Object.entries(example).forEach(([id, value]) => (field(id).value = value));
+});
 
+function showError(message) {
+  result.dataset.risk = "error";
+  result.innerHTML = "<h2>Could not predict</h2><p></p>";
+  result.querySelector("p").textContent = message;
+}
+
+function showPrediction({ churn_probability: percent, risk_level: risk, prediction }) {
+  const threshold = Number(result.dataset.threshold);
+  const advice = prediction === "Churn" ? "Worth a retention offer." : "No action needed.";
+  result.dataset.risk = risk.toLowerCase();
+  result.innerHTML = `
+    <h2>Result</h2>
+    <p class="percent">${Number(percent)}%</p>
+    <p class="muted">chance of churning</p>
+    <div class="meter"><span style="width:${Number(percent)}%"></span><i style="left:${threshold}%"></i></div>
+    <p><span class="badge badge-${risk.toLowerCase()}">${risk} risk</span></p>
+    <p><strong>${prediction === "Churn" ? "Likely to churn" : "Likely to stay"}.</strong> ${advice}</p>
+    <p class="muted small">The line on the bar marks ${threshold}%, where a customer is predicted to churn.</p>`;
+}
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  // Read every field by id, including the disabled ones.
+  const data = {};
+  form.querySelectorAll("select, input").forEach((el) => {
+    data[el.id] = NUMBERS.includes(el.id) ? Number(el.value) : el.value;
+  });
+
+  submitBtn.disabled = true;
+  submitBtn.textContent = "Predicting...";
   try {
     const response = await fetch("/predict", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
     });
-
-    const prediction = await response.json();
-    if (!response.ok) {
-      throw new Error(prediction.error || "The prediction failed.");
-    }
-
-    loading.style.display = "none";
-    submitBtn.disabled = false;
-    submitBtn.innerText = "Predict Churn";
-
-    const prob = prediction.churn_probability;
-    const risks = {
-      Low: ["✅", "Low Churn Risk"],
-      Medium: ["🟠", "Medium Churn Risk"],
-      High: ["⚠️", "High Churn Risk"],
-      Critical: ["🚨", "Critical Churn Risk"],
-    };
-    const [riskEmoji, riskLabel] = risks[prediction.risk_level];
-
-    modalResult.innerHTML = `
-  <h2>${riskEmoji} ${riskLabel}</h2>
-
-  <p style="margin-top: 10px;">
-    Churn Probability: <strong>${prob}%</strong>
-  </p>
-
-  <p style="margin-top: 8px; font-size: 14px; color: #555;">
-    Model Decision: <strong>${prediction.prediction}</strong>
-  </p>
-`;
-
-    modal.style.display = "flex";
+    const body = await response.json();
+    if (!response.ok) throw new Error(body.error || "The prediction failed.");
+    showPrediction(body);
   } catch (error) {
-    loading.style.display = "none";
+    showError(error.message);
+  } finally {
     submitBtn.disabled = false;
-    submitBtn.innerText = "Predict Churn";
-
-    modalResult.innerHTML = `<h2>❌ Error</h2><p></p>`;
-    modalResult.querySelector("p").textContent = error.message;
-    modal.style.display = "flex";
+    submitBtn.textContent = "Predict churn";
+    if (window.innerWidth < 900) result.scrollIntoView({ behavior: "smooth" });
   }
 });

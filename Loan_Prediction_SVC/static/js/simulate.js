@@ -4,7 +4,7 @@
   - Every input change fires schedulePrediction() debounced 150ms
   - POST /api/simulate → { prediction: "Approved"|"Rejected", confidence: 83.4 }
   - NO Supabase save — simulator is exploration only, keeps dashboard clean
-  - Input IDs match predict.html exactly (gender, married, dependents, etc.)
+  - Input IDs match predict.html exactly (married, dependents, etc.)
     EXCEPT credit_history which is a radio toggle here, not a select
   - ApexCharts sparkline with sparkline:true — matches rest of project
   - Sparkline color updates to green/red based on last prediction
@@ -32,7 +32,6 @@ const summArea = document.getElementById("summArea");
 // ── Collect inputs ──
 function getInputs() {
   return {
-    gender: document.getElementById("gender").value,
     married: document.getElementById("married").value,
     dependents: document.getElementById("dependents").value,
     education: document.getElementById("education").value,
@@ -52,7 +51,6 @@ function getInputs() {
 // ── Bind all inputs ──
 function bindEvents() {
   [
-    "gender",
     "married",
     "dependents",
     "education",

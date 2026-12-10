@@ -162,8 +162,7 @@
                     <table class="history-table">
                         <thead>
                             <tr>
-                                <th>Gender</th>
-                                <th>Married</th>
+                                                                <th>Married</th>
                                 <th>Dependents</th>
                                 <th>Education</th>
                                 <th>Self Employed</th>
@@ -174,14 +173,13 @@
                                 <th>Credit</th>
                                 <th>Property Area</th>
                                 <th>Result</th>
-                                <th>Confidence</th>
+                                <th>Score</th>
                                 <th>Timestamp</th>
                             </tr>
                         </thead>
                         <tbody>
                             {% for row in history_rows %}
                             <tr>
-                                <td>{{ row.gender }}</td>
                                 <td>{{ row.married }}</td>
                                 <td>{{ row.dependents }}</td>
                                 <td>{{ row.education }}</td>
@@ -221,14 +219,14 @@
         </div>
         <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
         <script>
-            const approved = JSON.parse("{{ approved | tojson | safe }}");
-            const rejected = JSON.parse("{{ rejected | tojson | safe }}");
-            const areaCounts = JSON.parse("{{ area_counts | tojson | safe }}");
-            const eduCounts = JSON.parse("{{ edu_counts | tojson | safe }}");
-            const goodApproved = JSON.parse("{{ good_credit_approved | tojson | safe }}");
-            const goodRejected = JSON.parse("{{ good_credit_rejected | tojson | safe }}");
-            const badApproved = JSON.parse("{{ bad_credit_approved | tojson | safe }}");
-            const badRejected = JSON.parse("{{ bad_credit_rejected | tojson | safe }}");
+            const approved = {{ approved | tojson }};
+            const rejected = {{ rejected | tojson }};
+            const areaCounts = {{ area_counts | tojson }};
+            const eduCounts = {{ edu_counts | tojson }};
+            const goodApproved = {{ good_credit_approved | tojson }};
+            const goodRejected = {{ good_credit_rejected | tojson }};
+            const badApproved = {{ bad_credit_approved | tojson }};
+            const badRejected = {{ bad_credit_rejected | tojson }};
 
             const fontFamily = "'DM Sans', sans-serif";
 

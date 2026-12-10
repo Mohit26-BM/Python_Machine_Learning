@@ -20,7 +20,6 @@ if (loanForm) {
   errorMsg.style.display = "none";
 
   const data = {
-    gender: document.getElementById("gender").value,
     married: document.getElementById("married").value,
     dependents: document.getElementById("dependents").value,
     education: document.getElementById("education").value,
@@ -92,7 +91,7 @@ if (loanForm) {
         ${result.prediction}
       </div>
       <div class="result-confidence">
-        Model confidence: <strong>${confidence}%</strong>
+        Model score: <strong>${confidence}%</strong>
       </div>
       <div class="confidence-bar-wrapper">
         <div class="confidence-bar ${approved ? "bar-approved" : "bar-rejected"}"

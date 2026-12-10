@@ -1,8 +1,11 @@
-from flask import Flask, request, jsonify, render_template
-import joblib
-import numpy as np
+import math
 import os
-from supabase import create_client
+
+import joblib
+import pandas as pd
+from flask import Flask, request, jsonify, render_template
+
+from schema import CATEGORICAL, FEATURES, NUMERIC
 
 try:
     from dotenv import load_dotenv
@@ -15,28 +18,96 @@ app = Flask(__name__)
 
 # ── Load Model ─────────────────────────────────────────────────────────────────
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-model = joblib.load(os.path.join(BASE_DIR, "loan_model.pkl"))
-model_columns = joblib.load(os.path.join(BASE_DIR, "model_columns.pkl"))
+bundle = joblib.load(os.path.join(BASE_DIR, "loan_model.joblib"))
+model = bundle["pipeline"]
+
 
 # ── Supabase ───────────────────────────────────────────────────────────────────
-supabase = create_client(
-    os.environ.get("SUPABASE_URL"),
-    os.environ.get("SUPABASE_KEY"),
-)
+def connect_database():
+    url, key = os.environ.get("SUPABASE_URL"), os.environ.get("SUPABASE_KEY")
+    if not (url and key):
+        app.logger.warning("SUPABASE_URL / SUPABASE_KEY not set: predictions will not be saved.")
+        return None
+    from supabase import create_client
 
-# ── Encoding Maps ──────────────────────────────────────────────────────────────
-gender_map = {"Male": 1, "Female": 0}
-married_map = {"Yes": 1, "No": 0}
-education_map = {"Graduate": 1, "Not Graduate": 0}
-self_employed_map = {"Yes": 1, "No": 0}
-property_map = {"Urban": 2, "Semiurban": 1, "Rural": 0}
+    return create_client(url, key)
+
+
+supabase = connect_database()
+
+
+# ── Input validation ───────────────────────────────────────────────────────────
+class InvalidInput(ValueError):
+    pass
+
+
+# model column -> request field
+FIELDS = {
+    "Married": "married",
+    "Education": "education",
+    "Self_Employed": "self_employed",
+    "Property_Area": "property_area",
+    "Dependents": "dependents",
+    "ApplicantIncome": "applicant_income",
+    "CoapplicantIncome": "coapplicant_income",
+    "LoanAmount": "loan_amount",
+    "Loan_Amount_Term": "loan_term",
+    "Credit_History": "credit_history",
+}
+
+
+def validate(data):
+    """Turn a request body into the model's columns, or raise InvalidInput."""
+    if not isinstance(data, dict):
+        raise InvalidInput("Send the application details as a JSON object.")
+
+    missing = [field for field in FIELDS.values() if field not in data]
+    if missing:
+        raise InvalidInput(f"Missing field(s): {', '.join(missing)}")
+
+    row = {}
+    for column, allowed in CATEGORICAL.items():
+        value = data[FIELDS[column]]
+        if value not in allowed:
+            raise InvalidInput(f"{FIELDS[column]} must be one of: {', '.join(allowed)}")
+        row[column] = value
+
+    for column, (low, high) in NUMERIC.items():
+        field, value = FIELDS[column], data[FIELDS[column]]
+        if column == "Dependents" and value == "3+":
+            value = 3
+        try:
+            number = float("nan") if isinstance(value, bool) else float(value)
+        except (TypeError, ValueError):
+            number = float("nan")
+        if not math.isfinite(number) or not low <= number <= high:
+            raise InvalidInput(f"{field} must be a number from {low} to {high}.")
+        row[column] = number
+
+    for column in ("Dependents", "Credit_History"):
+        if row[column] != int(row[column]):
+            raise InvalidInput(f"{FIELDS[column]} must be a whole number.")
+    return row
+
+
+def score(row):
+    approval = float(model.predict_proba(pd.DataFrame([row])[FEATURES])[0, 1])
+    label = "Approved" if approval >= 0.5 else "Rejected"
+    return label, round(max(approval, 1 - approval) * 100, 1)
+
 
 # ── Routes ─────────────────────────────────────────────────────────────────────
 
 
 @app.route("/")
 def home():
-    return render_template("index.html")
+    return render_template(
+        "index.html",
+        comparison=bundle["comparison"],
+        confusion=bundle["confusion"],
+        rows=bundle["rows"],
+        features=len(FEATURES),
+    )
 
 
 @app.route("/predict", methods=["GET"])
@@ -47,84 +118,38 @@ def predict_page():
 @app.route("/predict", methods=["POST"])
 def predict():
     try:
-        data = request.json
+        row = validate(request.get_json(silent=True))
+    except InvalidInput as error:
+        return jsonify({"error": str(error)}), 400
 
-        required = [
-            "gender",
-            "married",
-            "dependents",
-            "education",
-            "self_employed",
-            "applicant_income",
-            "coapplicant_income",
-            "loan_amount",
-            "loan_term",
-            "credit_history",
-            "property_area",
-        ]
-        for field in required:
-            if field not in data:
-                return jsonify({"error": f"Missing field: {field}"}), 400
+    try:
+        result_label, confidence = score(row)
+    except Exception:
+        app.logger.exception("Prediction failed")
+        return jsonify({"error": "The prediction failed. Please try again."}), 500
 
-        if float(data["applicant_income"]) <= 0:
-            return jsonify({"error": "Applicant income must be greater than 0"}), 400
-        if float(data["loan_amount"]) <= 0:
-            return jsonify({"error": "Loan amount must be greater than 0"}), 400
-
-        input_data = {
-            "Gender": gender_map.get(data["gender"], 1),
-            "Married": married_map.get(data["married"], 0),
-            "Dependents": int(data["dependents"]),
-            "Education": education_map.get(data["education"], 1),
-            "Self_Employed": self_employed_map.get(data["self_employed"], 0),
-            "ApplicantIncome": float(data["applicant_income"]),
-            "CoapplicantIncome": float(data["coapplicant_income"]),
-            "LoanAmount": float(data["loan_amount"]),
-            "Loan_Amount_Term": float(data["loan_term"]),
-            "Credit_History": float(data["credit_history"]),
-            "Property_Area": property_map.get(data["property_area"], 1),
-        }
-
-        input_array = np.array([[input_data[col] for col in model_columns]])
-        prediction = model.predict(input_array)[0]
-        proba = model.predict_proba(input_array)[0]
-        confidence = round(float(max(proba)) * 100, 1)
-        result_label = "Approved" if prediction == 1 else "Rejected"
-
+    if supabase is not None:
+        record = {FIELDS[column]: value for column, value in row.items()}
+        # Stored as before: 3 or more dependents is saved as 4.
+        record["dependents"] = 4 if row["Dependents"] == 3 else int(row["Dependents"])
+        record.update(prediction=result_label, confidence=confidence)
         try:
-            supabase.table("loan_predictions").insert(
-                {
-                    "gender": data["gender"],
-                    "married": data["married"],
-                    "dependents": int(data["dependents"]),
-                    "education": data["education"],
-                    "self_employed": data["self_employed"],
-                    "applicant_income": float(data["applicant_income"]),
-                    "coapplicant_income": float(data["coapplicant_income"]),
-                    "loan_amount": float(data["loan_amount"]),
-                    "loan_term": float(data["loan_term"]),
-                    "credit_history": float(data["credit_history"]),
-                    "property_area": data["property_area"],
-                    "prediction": result_label,
-                    "confidence": confidence,
-                }
-            ).execute()
-        except Exception as db_err:
-            print(f"DB save error: {db_err}")
+            supabase.table("loan_predictions").insert(record).execute()
+        except Exception:
+            app.logger.exception("Could not save the prediction")
 
-        return jsonify({"prediction": result_label, "confidence": confidence})
-
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+    return jsonify({"prediction": result_label, "confidence": confidence})
 
 
 @app.route("/dashboard")
 def dashboard():
     try:
+        if supabase is None:
+            raise RuntimeError("storage is not configured")
         response = (
             supabase.table("loan_predictions")
             .select(
-                "prediction, confidence, property_area, education, gender, applicant_income, credit_history"
+                "prediction, confidence, property_area, education, applicant_income, credit_history"
             )
             .order("created_at", desc=False)
             .execute()
@@ -217,9 +242,6 @@ def dashboard():
     )
 
 
-# ── Add these two routes to app.py before the if __name__ block ───────────────
-
-
 @app.route("/simulate")
 def simulate_page():
     return render_template("simulate.html")
@@ -227,59 +249,25 @@ def simulate_page():
 
 @app.route("/api/simulate", methods=["POST"])
 def simulate():
-    """
-    Same prediction logic as /predict — NO Supabase save.
-    Keeps dashboard analytics clean (only real submissions counted).
-    """
+    """Same checks and model as /predict, but nothing is saved."""
     try:
-        data = request.json
-
-        input_data = {
-            "Gender": gender_map.get(data.get("gender", "Male"), 1),
-            "Married": married_map.get(data.get("married", "Yes"), 0),
-            "Dependents": int(data.get("dependents", 0)),
-            "Education": education_map.get(data.get("education", "Graduate"), 1),
-            "Self_Employed": self_employed_map.get(data.get("self_employed", "No"), 0),
-            "ApplicantIncome": float(data.get("applicant_income", 0)),
-            "CoapplicantIncome": float(data.get("coapplicant_income", 0)),
-            "LoanAmount": float(data.get("loan_amount", 0)),
-            "Loan_Amount_Term": float(data.get("loan_term", 360)),
-            "Credit_History": float(data.get("credit_history", 1)),
-            "Property_Area": property_map.get(
-                data.get("property_area", "Semiurban"), 1
-            ),
-        }
-
-        input_array = np.array([[input_data[col] for col in model_columns]])
-        prediction = model.predict(input_array)[0]
-        proba = model.predict_proba(input_array)[0]
-        confidence = round(float(max(proba)) * 100, 1)
-        result_label = "Approved" if prediction == 1 else "Rejected"
-
-        return jsonify({"prediction": result_label, "confidence": confidence})
-
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
-
-
-COEFFICIENTS = {
-    "Gender": 0.3,
-    "Married": 0.657,
-    "Dependents": -0.1148,
-    "Education": 0.4457,
-    "Self_Employed": -0.2078,
-    "ApplicantIncome": 0.0,
-    "CoapplicantIncome": -0.0,
-    "LoanAmount": -0.0035,
-    "Loan_Amount_Term": -0.007,
-    "Credit_History": 2.4715,
-    "Property_Area": 0.1468,
-}
+        row = validate(request.get_json(silent=True))
+    except InvalidInput as error:
+        return jsonify({"error": str(error)}), 400
+    result_label, confidence = score(row)
+    return jsonify({"prediction": result_label, "confidence": confidence})
 
 
 @app.route("/insights")
 def insights():
-    return render_template("insights.html", coefficients=COEFFICIENTS)
+    ranked = sorted(bundle["effects"].items(), key=lambda item: abs(item[1]), reverse=True)
+    return render_template(
+        "insights.html",
+        effects=ranked,
+        coefficients=dict(ranked),
+        scores=bundle["comparison"]["Logistic Regression"],
+        rows=bundle["rows"],
+    )
 
 
 # ── Run ────────────────────────────────────────────────────────────────────────

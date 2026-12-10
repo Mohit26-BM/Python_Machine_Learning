@@ -14,20 +14,6 @@
 
 const COEFFICIENTS = window.COEFFICIENTS;
 
-const FEATURE_LABELS = {
-  Credit_History: "Credit History",
-  Married: "Married",
-  Education: "Education",
-  Gender: "Gender",
-  Property_Area: "Property Area",
-  Dependents: "Dependents",
-  Self_Employed: "Self Employed",
-  LoanAmount: "Loan Amount",
-  Loan_Amount_Term: "Loan Term",
-  ApplicantIncome: "Applicant Income",
-  CoapplicantIncome: "Co-applicant Income",
-};
-
 const POS_COLOR = "#22c55e";
 const NEG_COLOR = "#ef4444";
 const NEU_COLOR = "#a0d8e6";
@@ -44,7 +30,7 @@ function renderChart() {
     (a, b) => Math.abs(b[1]) - Math.abs(a[1]),
   );
 
-  const labels = sorted.map(([k]) => FEATURE_LABELS[k] || k);
+  const labels = sorted.map(([k]) => k);
   const values = sorted.map(([, v]) => v);
   const colors = values.map(getColor);
 

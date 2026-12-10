@@ -1,153 +1,56 @@
-# Credit Card Fraud Detection Using Machine Learning
+# Credit Card Fraud Detection
 
-## Overview
+Flagging fraudulent card transactions when only 1 in 600 is fraud.
 
-This project focuses on detecting **fraudulent credit card transactions** using supervised machine learning classification models.
-The main challenge addressed is **class imbalance**, as fraudulent transactions represent a very small fraction of total transactions.
+## Result
 
-The workflow includes data exploration, handling class imbalance through undersampling, model training, and evaluation using multiple classifiers.
+XGBoost, tested once on 56,746 transactions it never saw, 95 of them fraud:
 
----
+| Frauds caught | False alarms | Precision | Recall | PR-AUC |
+| --- | --- | --- | --- | --- |
+| 72 of 95 | 4 | 95% | 76% | 0.83 |
 
-## Dataset Description
+## The lesson: balance the training data if you like, never the test data
 
-* **Dataset file:** `creditcard.csv`
-* **Total transactions:** 284,807
-* **Fraudulent transactions:** 492
-* **Legitimate transactions:** 284,315
-* **Target variable:** `Class`
+A random forest trained on an equal number of fraud and genuine transactions, then scored two ways:
 
-  * `0` → Legitimate transaction
-  * `1` → Fraudulent transaction
+| Test set | Frauds caught | False alarms | Precision |
+| --- | --- | --- | --- |
+| Balanced (half fraud) | 83 of 95 | 3 | 97% |
+| Real (0.17% fraud) | 83 of 95 | 997 | **8%** |
 
-### Key Characteristics
+An earlier version of this project reported only the first kind of score.
 
-* Highly imbalanced dataset
-* No missing values
-* Features are anonymized numerical variables (`V1`–`V28`) plus `Amount` and `Time`
+## Method
 
----
+1. Remove 1,081 duplicate rows, then split 80/20, stratified.
+2. Compare models by 5-fold cross-validation on the training set, with no resampling.
 
-## Handling Class Imbalance
+   | Model | Cross-validation PR-AUC |
+   | --- | --- |
+   | XGBoost | 0.841 |
+   | Random forest | 0.839 |
+   | Logistic regression | 0.752 |
 
-Since the dataset is highly imbalanced, **undersampling** was used:
+3. Choose the threshold (0.43, best F1) from the same cross-validation.
+4. Test once.
 
-* Randomly selected **492 legitimate transactions**
-* Combined with **492 fraudulent transactions**
-* Resulting balanced dataset size: **984 transactions**
+XGBoost and the random forest are effectively tied.
 
-This ensures fair model training and evaluation.
+## Choosing between the two approaches
 
----
+The undersampled forest catches more frauds (83 against 72) but raises 997 false alarms instead of 4. Which is better depends on what a missed fraud costs compared with blocking a genuine card. Lowering the threshold of the final model also catches more frauds; the notebook shows the trade-off.
 
-## Data Preparation
+## Limits
 
-* Features (`X`) and target (`Y`) separated
-* Stratified train-test split:
+- Two days of data from September 2013; fraud patterns change.
+- Random split. A split by time would be closer to real use and has not been tried.
+- Features are anonymised, so individual predictions cannot be explained.
 
-  * Training set: 80%
-  * Test set: 20%
+## Run it
 
----
+With Python 3.12:
 
-## Models Trained
-
-The following classifiers were trained and evaluated:
-
-* Logistic Regression
-* Decision Tree Classifier
-* Random Forest Classifier
-
----
-
-## Model Performance Summary
-
-### Logistic Regression
-
-* **Training Accuracy:** 95.04%
-* **Test Accuracy:** 94.42%
-
-Confusion Matrix:
-
-```
-[[97  2]
- [ 9 89]]
-```
-
-Strong balance between precision and recall, making it a reliable baseline model.
-
----
-
-### Decision Tree Classifier
-
-* **Training Accuracy:** 100.00%
-* **Test Accuracy:** 89.85%
-
-Confusion Matrix:
-
-```
-[[91  8]
- [12 86]]
-```
-
-Shows signs of **overfitting**, with perfect training accuracy but reduced test performance.
-
----
-
-### Random Forest Classifier
-
-* **Training Accuracy:** 100.00%
-* **Test Accuracy:** 92.39%
-
-Confusion Matrix:
-
-```
-[[97  2]
- [13 85]]
-```
-
-Provides better generalization than a single decision tree while maintaining strong fraud detection capability.
-
----
-
-## Key Insights
-
-* Class imbalance significantly affects fraud detection and must be handled carefully
-* Logistic Regression offers strong and stable performance
-* Decision Tree models tend to overfit on small balanced samples
-* Random Forest improves robustness by aggregating multiple trees
-* Recall for fraud detection is critical, as false negatives are costly
-
----
-
-## Requirements
-
-Install required dependencies:
-
-```bash
-pip install numpy pandas matplotlib seaborn scikit-learn
-```
-
----
-
-## How to Run the Project
-
-1. Clone the repository
-2. Place `creditcard.csv` in the project directory
-3. Run the Python script or notebook
-4. Review accuracy, confusion matrices, and classification reports
-
----
-
-## Future Improvements
-
-* Use SMOTE or other oversampling techniques instead of undersampling
-* Evaluate models using ROC-AUC and Precision-Recall curves
-* Hyperparameter tuning for ensemble models
-* Deploy as a real-time fraud detection system
-
----
-
-## Conclusion
-
-This project demonstrates an effective approach to **credit card fraud detection** by addressing class imbalance and comparing multiple machine learning models. Logistic Regression and Random Forest show strong performance, making them suitable candidates for real-world fraud detection systems.
+1. Download [creditcard.csv](https://drive.google.com/file/d/1N-ReBFzEEasS9wrGl0PjPKZQuQUGSKFD/view?usp=drive_link) (about 150 MB, not in the repository) into this folder.
+2. `pip install -r requirements.txt`
+3. Open `Credit_Card_Fraud_with_Unbalanced_Data.ipynb` and run all cells. It takes a few minutes.

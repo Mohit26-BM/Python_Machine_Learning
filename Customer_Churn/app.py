@@ -1,196 +1,212 @@
-from flask import Flask, request, jsonify, render_template
-import pickle
-import pandas as pd
-from supabase import create_client
+import math
 import os
+from pathlib import Path
+
+import joblib
+import pandas as pd
+from flask import Flask, jsonify, render_template, request
+
+from schema import CATEGORICAL, FEATURES, INTERNET_ADD_ONS, NUMERIC
 
 app = Flask(__name__)
 
-# -------------------------------
-# Load Model + Encoders
-# -------------------------------
+BASE_DIR = Path(__file__).resolve().parent
+bundle = joblib.load(BASE_DIR / "churn_model.joblib")
+model = bundle["pipeline"]
+THRESHOLD = bundle["threshold"]
+# Percent at which a customer is predicted to churn; also where "Low" risk ends.
+CHURN_FROM = round(THRESHOLD * 100)
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+# Form field -> database column
+COLUMNS = {
+    "gender": "gender",
+    "SeniorCitizen": "senior_citizen",
+    "Partner": "partner",
+    "Dependents": "dependents",
+    "tenure": "tenure",
+    "PhoneService": "phone_service",
+    "MultipleLines": "multiple_lines",
+    "InternetService": "internet_service",
+    "OnlineSecurity": "online_security",
+    "OnlineBackup": "online_backup",
+    "DeviceProtection": "device_protection",
+    "TechSupport": "tech_support",
+    "StreamingTV": "streaming_tv",
+    "StreamingMovies": "streaming_movies",
+    "Contract": "contract",
+    "PaperlessBilling": "paperless_billing",
+    "PaymentMethod": "payment_method",
+    "MonthlyCharges": "monthly_charges",
+    "TotalCharges": "total_charges",
+}
 
-model_data = pickle.load(open(os.path.join(BASE_DIR, "customer_churn_model.pkl"), "rb"))
 
-model = model_data["model"]
-feature_names = [
-    "gender",
-    "SeniorCitizen",
-    "Partner",
-    "Dependents",
-    "tenure",
-    "PhoneService",
-    "MultipleLines",
-    "InternetService",
-    "OnlineSecurity",
-    "OnlineBackup",
-    "DeviceProtection",
-    "TechSupport",
-    "StreamingTV",
-    "StreamingMovies",
-    "Contract",
-    "PaperlessBilling",
-    "PaymentMethod",
-    "MonthlyCharges",
-    "TotalCharges",
-]
-encoders = pickle.load(open(os.path.join(BASE_DIR, "encoders.pkl"), "rb"))
+def connect_database():
+    url, key = os.environ.get("SUPABASE_URL"), os.environ.get("SUPABASE_KEY")
+    if not (url and key):
+        app.logger.warning("SUPABASE_URL / SUPABASE_KEY not set: predictions will not be saved.")
+        return None
+    from supabase import create_client
 
-# -------------------------------
-# Supabase Client
-# -------------------------------
+    return create_client(url, key)
 
-supabase = create_client(
-    os.environ.get("SUPABASE_URL"),
-    os.environ.get("SUPABASE_KEY"),
-)
 
-# -------------------------------
-# Routes
-# -------------------------------
+supabase = connect_database()
+
+
+class InvalidInput(ValueError):
+    pass
+
+
+def validate(data):
+    """Return the model's fields from a request body, or raise InvalidInput."""
+    if not isinstance(data, dict):
+        raise InvalidInput("Send the customer details as a JSON object.")
+
+    missing = [field for field in FEATURES if field not in data]
+    if missing:
+        raise InvalidInput(f"Missing field(s): {', '.join(missing)}")
+
+    clean = {}
+    for field, allowed in CATEGORICAL.items():
+        value = data[field]
+        if isinstance(value, bool) or value not in allowed:
+            raise InvalidInput(f"{field} must be one of: {', '.join(map(str, allowed))}")
+        clean[field] = int(value) if field == "SeniorCitizen" else value
+
+    for field, (low, high) in NUMERIC.items():
+        value = data[field]
+        is_number = isinstance(value, (int, float)) and not isinstance(value, bool)
+        if not is_number or not math.isfinite(value) or not low <= value <= high:
+            raise InvalidInput(f"{field} must be a number from {low} to {high}.")
+        clean[field] = value
+    if clean["tenure"] != int(clean["tenure"]):
+        raise InvalidInput("tenure must be a whole number of months.")
+    clean["tenure"] = int(clean["tenure"])
+
+    if (clean["PhoneService"] == "No") != (clean["MultipleLines"] == "No phone service"):
+        raise InvalidInput("MultipleLines must be 'No phone service' exactly when PhoneService is 'No'.")
+    for field in INTERNET_ADD_ONS:
+        if (clean["InternetService"] == "No") != (clean[field] == "No internet service"):
+            raise InvalidInput(f"{field} must be 'No internet service' exactly when InternetService is 'No'.")
+
+    return clean
+
+
+def risk_level(percent):
+    if percent >= 80:
+        return "Critical"
+    if percent >= 60:
+        return "High"
+    if percent >= CHURN_FROM:
+        return "Medium"
+    return "Low"
 
 
 @app.route("/")
 def home():
-    return render_template("index.html")
+    return render_template(
+        "index.html",
+        model_name=bundle["name"],
+        metrics=bundle["metrics"],
+        baseline=bundle["baseline_accuracy"],
+        rows=bundle["rows"],
+        churn_from=CHURN_FROM,
+    )
 
 
 @app.route("/predict", methods=["POST"])
 def predict():
     try:
-        data = request.json
-        df = pd.DataFrame([data])
+        customer = validate(request.get_json(silent=True))
+    except InvalidInput as error:
+        return jsonify({"error": str(error)}), 400
 
-        # Encode categorical features safely
-        for col, enc in encoders.items():
-            if col in df.columns:
-                df[col] = df[col].apply(
-                    lambda x: enc.transform([x])[0] if x in enc.classes_ else -1
-                )
+    try:
+        probability = float(model.predict_proba(pd.DataFrame([customer])[FEATURES])[0, 1])
+    except Exception:
+        app.logger.exception("Prediction failed")
+        return jsonify({"error": "The prediction failed. Please try again."}), 500
 
-        df = df[feature_names]
+    percent = round(probability * 100, 2)
+    result = {
+        "prediction": "Churn" if probability >= THRESHOLD else "No Churn",
+        "churn_probability": percent,
+        # Taken from the unrounded value so it always agrees with the prediction.
+        "risk_level": risk_level(probability * 100),
+    }
 
-        # Prediction
-        prob = model.predict_proba(df)[0][1]
-        label = "Churn" if prob >= 0.5 else "No Churn"
-        prob_percent = round(prob * 100, 2)
-
-        # Risk Classification
-        if prob_percent >= 80:
-            risk = "Critical"
-        elif prob_percent >= 60:
-            risk = "High"
-        elif prob_percent >= 40:
-            risk = "Medium"
-        else:
-            risk = "Low"
-
-        # Save to Supabase
+    if supabase is not None:
+        row = {column: customer[field] for field, column in COLUMNS.items()}
         try:
-            supabase.table("churn_predictions").insert({
-                "gender":             data.get("gender"),
-                "senior_citizen":     data.get("SeniorCitizen"),
-                "partner":            data.get("Partner"),
-                "dependents":         data.get("Dependents"),
-                "tenure":             data.get("tenure"),
-                "phone_service":      data.get("PhoneService"),
-                "multiple_lines":     data.get("MultipleLines"),
-                "internet_service":   data.get("InternetService"),
-                "online_security":    data.get("OnlineSecurity"),
-                "online_backup":      data.get("OnlineBackup"),
-                "device_protection":  data.get("DeviceProtection"),
-                "tech_support":       data.get("TechSupport"),
-                "streaming_tv":       data.get("StreamingTV"),
-                "streaming_movies":   data.get("StreamingMovies"),
-                "contract":           data.get("Contract"),
-                "paperless_billing":  data.get("PaperlessBilling"),
-                "payment_method":     data.get("PaymentMethod"),
-                "monthly_charges":    data.get("MonthlyCharges"),
-                "total_charges":      data.get("TotalCharges"),
-                "churn_probability":  prob_percent,
-                "prediction":         label,
-                "risk_level":         risk,
-            }).execute()
-        except Exception as db_error:
-            print(f"Database save error: {db_error}")
+            supabase.table("churn_predictions").insert({**row, **result}).execute()
+        except Exception:
+            app.logger.exception("Could not save the prediction")
 
-        return jsonify(
-            {"prediction": label, "churn_probability": prob_percent, "risk_level": risk}
+    return jsonify(result)
+
+
+def fetch_all(columns, page_size=1000):
+    """Supabase returns at most 1000 rows per request, so read page by page."""
+    records = []
+    while True:
+        page = (
+            supabase.table("churn_predictions")
+            .select(columns)
+            .order("created_at", desc=False)
+            .range(len(records), len(records) + page_size - 1)
+            .execute()
+            .data
         )
-
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        records.extend(page)
+        if len(page) < page_size:
+            return records
 
 
 @app.route("/history")
 def history():
-    try:
-        response = (
-            supabase.table("churn_predictions")
-            .select("churn_probability, prediction, risk_level, created_at")
-            .order("created_at", desc=True)
-            .limit(20)
-            .execute()
-        )
-        # Convert to tuples to match template's row[0], row[1], row[2], row[3] indexing
-        rows = [
-            (
-                row["churn_probability"],
-                row["prediction"],
-                row["risk_level"],
-                row["created_at"],
+    rows = []
+    if supabase is not None:
+        try:
+            response = (
+                supabase.table("churn_predictions")
+                .select("churn_probability, prediction, risk_level, created_at")
+                .order("created_at", desc=True)
+                .limit(20)
+                .execute()
             )
-            for row in response.data
-        ]
-    except Exception as e:
-        print(f"History fetch error: {e}")
-        rows = []
-
+            rows = [
+                (r["churn_probability"], r["prediction"], r["risk_level"], r["created_at"])
+                for r in response.data
+            ]
+        except Exception:
+            app.logger.exception("Could not read the history")
     return render_template("history.html", rows=rows)
 
 
 @app.route("/dashboard")
 def dashboard():
-    try:
-        response = (
-            supabase.table("churn_predictions")
-            .select("churn_probability, risk_level")
-            .execute()
-        )
-        records = response.data
+    records = []
+    if supabase is not None:
+        try:
+            records = fetch_all("churn_probability, risk_level")
+        except Exception:
+            app.logger.exception("Could not read the summary")
 
-        # Aggregate in Python (replaces SQL aggregation)
-        total = len(records)
-        avg_prob = round(sum(r["churn_probability"] for r in records) / total, 2) if total else 0
-        high_risk = sum(1 for r in records if r["churn_probability"] >= 60)
-
-        distribution = {"Low": 0, "Medium": 0, "High": 0, "Critical": 0}
-        for r in records:
-            level = r["risk_level"]
-            if level in distribution:
-                distribution[level] += 1
-
-    except Exception as e:
-        print(f"Dashboard fetch error: {e}")
-        total, avg_prob, high_risk = 0, 0, 0
-        distribution = {"Low": 0, "Medium": 0, "High": 0, "Critical": 0}
+    total = len(records)
+    distribution = {"Low": 0, "Medium": 0, "High": 0, "Critical": 0}
+    for record in records:
+        if record["risk_level"] in distribution:
+            distribution[record["risk_level"]] += 1
 
     return render_template(
         "dashboard.html",
         total=total,
-        avg_prob=avg_prob,
-        high_risk=high_risk,
+        avg_prob=round(sum(r["churn_probability"] for r in records) / total, 2) if total else 0,
+        high_risk=sum(1 for r in records if r["churn_probability"] >= 60),
         distribution=distribution,
     )
 
 
-# -------------------------------
-# Run App
-# -------------------------------
-
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000)
-
-

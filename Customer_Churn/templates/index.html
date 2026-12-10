@@ -28,7 +28,7 @@
       </nav>
       <section class="lp-hero">
          <div class="lp-hero-inner">
-            <div class="lp-badge">ML-Powered · XGBoost · 78.2% Accuracy</div>
+            <div class="lp-badge">ML-Powered · {{ model_name }} · catches {{ '%.0f' % (metrics.recall * 100) }}% of churners</div>
             <h1 class="lp-title">
                Predict Customer<br>
                <span class="lp-accent">Churn Risk</span><br>
@@ -36,19 +36,19 @@
             </h1>
             <p class="lp-sub">
                Enter customer account and service details to instantly predict
-               whether a customer is likely to churn — powered by an XGBoost
-               classifier trained on real telecom data.
+               whether a customer is likely to churn — powered by a machine learning
+               model trained on telecom customer data.
             </p>
             <a href="#predict-form" class="lp-btn">Check Churn Risk ↓</a>
          </div>
          <div class="lp-cards">
             <div class="lp-stat">
-               <div class="lp-stat-val">78.2%</div>
-               <div class="lp-stat-label">Accuracy</div>
+               <div class="lp-stat-val">{{ '%.0f' % (metrics.recall * 100) }}%</div>
+               <div class="lp-stat-label">Churners Caught</div>
             </div>
             <div class="lp-stat">
-               <div class="lp-stat-val">7,043</div>
-               <div class="lp-stat-label">Training Records</div>
+               <div class="lp-stat-val">{{ "{:,}".format(rows) }}</div>
+               <div class="lp-stat-label">Customer Records</div>
             </div>
             <div class="lp-stat">
                <div class="lp-stat-val">19</div>
@@ -136,57 +136,45 @@
       <section class="lp-section lp-light">
          <div class="lp-inner">
             <div class="lp-tag">Model Performance</div>
-            <h2 class="lp-heading">Why XGBoost?</h2>
+            <h2 class="lp-heading">How Good Is It?</h2>
             <p class="lp-desc">
-               Five models were trained and compared with class-balanced training.
-               XGBoost (Default) delivered the best overall accuracy and F1 score.
+               Measured on customers the model never saw. It is tuned to catch churners, so it
+               accepts more false alarms than a model tuned for accuracy.
             </p>
             <div class="lp-table-wrap">
                <table class="lp-table">
                   <thead>
                      <tr>
-                        <th>Model</th>
-                        <th>Accuracy</th>
-                        <th>Precision</th>
-                        <th>Recall</th>
-                        <th>Notes</th>
+                        <th>Metric</th>
+                        <th>Result</th>
+                        <th>Meaning</th>
                      </tr>
                   </thead>
                   <tbody>
                      <tr class="lp-best">
-                        <td><strong>✅ XGBoost (Default)</strong></td>
-                        <td><strong>78.2%</strong></td>
-                        <td><strong>0.61</strong></td>
-                        <td><strong>0.60</strong></td>
-                        <td><strong>Best overall</strong></td>
+                        <td><strong>Recall</strong></td>
+                        <td><strong>{{ '%.0f' % (metrics.recall * 100) }}%</strong></td>
+                        <td><strong>Share of churners the model catches</strong></td>
                      </tr>
                      <tr>
-                        <td>XGBoost (Tuned)</td>
-                        <td>78.1%</td>
-                        <td>0.57</td>
-                        <td>0.58</td>
-                        <td>Slight drop vs default</td>
+                        <td>Precision</td>
+                        <td>{{ '%.0f' % (metrics.precision * 100) }}%</td>
+                        <td>Share of churn warnings that are right</td>
                      </tr>
                      <tr>
-                        <td>Decision Tree</td>
-                        <td>78.1%</td>
-                        <td>~0.57</td>
-                        <td>~0.57</td>
-                        <td>Weakest ensemble</td>
+                        <td>F1 score</td>
+                        <td>{{ '%.2f' % metrics.f1 }}</td>
+                        <td>Balance of recall and precision</td>
                      </tr>
                      <tr>
-                        <td>RF (Tuned)</td>
-                        <td>77.9%</td>
-                        <td>0.61</td>
-                        <td>0.59</td>
-                        <td>Slight improvement</td>
+                        <td>ROC AUC</td>
+                        <td>{{ '%.2f' % metrics.roc_auc }}</td>
+                        <td>How well it ranks customers by risk</td>
                      </tr>
                      <tr>
-                        <td>RF (Default)</td>
-                        <td>77.7%</td>
-                        <td>0.58</td>
-                        <td>0.58</td>
-                        <td>Good baseline</td>
+                        <td>Accuracy</td>
+                        <td>{{ '%.1f' % (metrics.accuracy * 100) }}%</td>
+                        <td>Always answering "No Churn" scores {{ '%.1f' % (baseline * 100) }}%</td>
                      </tr>
                   </tbody>
                </table>
@@ -202,12 +190,12 @@
             <div class="lp-risk-grid">
                <div class="lp-risk lp-risk-low">
                   <div class="lp-risk-name">Low Risk</div>
-                  <div class="lp-risk-range">0% – 30%</div>
+                  <div class="lp-risk-range">Below {{ churn_from }}%</div>
                   <div class="lp-risk-note">Long tenure, annual contract, low monthly charges</div>
                </div>
                <div class="lp-risk lp-risk-medium">
                   <div class="lp-risk-name">Medium Risk</div>
-                  <div class="lp-risk-range">30% – 60%</div>
+                  <div class="lp-risk-range">{{ churn_from }}% – 60%</div>
                   <div class="lp-risk-note">Month-to-month contract, moderate charges</div>
                </div>
                <div class="lp-risk lp-risk-high">
@@ -216,7 +204,7 @@
                   <div class="lp-risk-note">New customer, fiber optic, no add-on services</div>
                </div>
                <div class="lp-risk lp-risk-very-high">
-                  <div class="lp-risk-name">Very High Risk</div>
+                  <div class="lp-risk-name">Critical Risk</div>
                   <div class="lp-risk-range">Above 80%</div>
                   <div class="lp-risk-note">Electronic check, no security, month-to-month</div>
                </div>
@@ -373,11 +361,11 @@
             </div>
             <div class="form-group">
                <label for="MonthlyCharges">Monthly Charges ($)</label>
-               <input type="number" id="MonthlyCharges" step="0.01" min="0" required>
+               <input type="number" id="MonthlyCharges" step="0.01" min="0" max="1000" required>
             </div>
             <div class="form-group">
                <label for="TotalCharges">Total Charges ($)</label>
-               <input type="number" id="TotalCharges" step="0.01" min="0" required>
+               <input type="number" id="TotalCharges" step="0.01" min="0" max="100000" required>
             </div>
             <div class="form-group full-width">
                <button type="submit">Predict Churn</button>
@@ -389,8 +377,6 @@
             <div class="spinner"></div>
             <p>Analyzing customer data...</p>
          </div>
-      </div>
-      </div>
       </div>
       <div id="resultModal" class="modal">
          <div class="modal-content">

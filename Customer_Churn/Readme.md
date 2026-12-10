@@ -1,262 +1,89 @@
-# Customer Churn Prediction Using Machine Learning
+# Customer Churn Prediction
 
-## Overview
+Which telecom customers are likely to leave? A model behind a small Flask app, with predictions stored in Supabase.
 
-This project predicts telecom customer churn using a full end-to-end machine learning pipeline — covering data preprocessing, class imbalance correction with SMOTE, cross-validation, hyperparameter tuning, and deployment as a live Flask web application backed by a persistent cloud database.
+**Live demo:** [Customer Churn Prediction](https://customer-churn-prediction-x9i2.onrender.com/)
 
-🔗 **Live Demo:** [Customer Churn Prediction](https://customer-churn-prediction-x9i2.onrender.com/)
+## Result
 
----
+Shallow XGBoost, measured on 1,409 customers the model never saw, with a decision threshold of 0.33:
 
-## Dataset
-
-- **Source:** Telecom customer dataset
-- **Target variable:** `Churn` (Yes / No)
-- **Class imbalance:** ~73% No Churn, ~27% Churn — corrected using SMOTE
-
-### Features
-
-| Feature | Type | Description |
+| Metric | Model | Always "No Churn" |
 |---|---|---|
-| `gender` | Categorical | Male / Female |
-| `SeniorCitizen` | Binary | 0 or 1 |
-| `Partner` | Categorical | Yes / No |
-| `Dependents` | Categorical | Yes / No |
-| `tenure` | Numerical | Months with company |
-| `PhoneService` | Categorical | Yes / No |
-| `MultipleLines` | Categorical | Yes / No / No phone service |
-| `InternetService` | Categorical | DSL / Fiber optic / No |
-| `OnlineSecurity` | Categorical | Yes / No / No internet service |
-| `OnlineBackup` | Categorical | Yes / No / No internet service |
-| `DeviceProtection` | Categorical | Yes / No / No internet service |
-| `TechSupport` | Categorical | Yes / No / No internet service |
-| `StreamingTV` | Categorical | Yes / No / No internet service |
-| `StreamingMovies` | Categorical | Yes / No / No internet service |
-| `Contract` | Categorical | Month-to-month / One year / Two year |
-| `PaperlessBilling` | Categorical | Yes / No |
-| `PaymentMethod` | Categorical | Electronic check / Mailed check / etc. |
-| `MonthlyCharges` | Numerical | Monthly bill amount |
-| `TotalCharges` | Numerical | Total amount charged |
+| Churners caught (recall) | **75%** | 0% |
+| Churn warnings that are right (precision) | 56% | none given |
+| F1 | 0.64 | 0.00 |
+| PR-AUC | 0.66 | 0.27 |
+| ROC AUC | 0.85 | 0.50 |
+| Accuracy | 77.6% | 73.5% |
 
----
+At the usual 0.50 threshold accuracy is higher (80.6%) but only 52% of churners are caught. Missing a churner costs more than a false alarm, so the lower threshold is used.
 
-## Project Workflow
+## Data
 
-1. Data cleaning and preprocessing
-2. Label encoding of all categorical variables
-3. Train–test split (stratified)
-4. Baseline evaluation using Dummy Classifier
-5. Class imbalance correction using **SMOTE**
-6. Model training — Decision Tree, Random Forest, XGBoost
-7. Cross-validation on SMOTE-balanced data
-8. Hyperparameter tuning using **RandomizedSearchCV**
-9. Final model evaluation on real (non-SMOTE) test data
-10. Model and encoder serialization with Pickle
-11. Deployment as Flask web app with Supabase persistence
+[Telco Customer Churn](https://www.kaggle.com/datasets/blastchar/telco-customer-churn): 7,043 customers, 19 features, 26.5% churned. The 11 blank `TotalCharges` values belong to customers with zero months of tenure and are set to 0.
 
----
+## Method
 
-## Baseline Model
+1. Stratified 80/20 split. The test set is used once.
+2. One scikit-learn pipeline: scale the numbers, one-hot encode the categories, then the model. The app loads this same pipeline.
+3. Model and threshold chosen by 5-fold cross-validation on the training set.
 
-A Dummy Classifier predicting only "No Churn" was used to establish the performance floor.
-
-| Metric | Value |
+| Candidate | Cross-validation PR-AUC |
 |---|---|
-| Accuracy | 73.53% |
-| Churn Recall | 0% |
-| Churn F1-score | 0.00 |
+| **XGBoost, depth 3** | **0.665** |
+| Logistic regression | 0.658 |
 
-High accuracy is misleading here — the model completely fails to detect any churn due to class imbalance. This is why recall is the primary business metric.
+The two are very close; logistic regression would be the choice if explaining the model mattered most.
 
----
+### What an earlier version got wrong
 
-## Cross-Validation Accuracy (SMOTE Data)
+SMOTE was applied before cross-validation, so synthetic copies of validation rows leaked into training. The notebook shows the difference: F1 0.86 that way against 0.57 done correctly. The final model uses no SMOTE, because it also inflates the probabilities shown to users.
 
-| Model | CV Accuracy |
-|---|---|
-| Decision Tree | 78.09% |
-| Random Forest | 83.79% |
-| XGBoost | 83.12% |
+## Limits
 
----
+- Almost half of churn warnings are wrong, so use them for cheap, harmless actions.
+- One snapshot from one company; performance elsewhere or later is unknown.
+- It predicts who is likely to leave, not what would make them stay.
 
-## Default Model Performance (Real Test Data)
+## Run it
 
-| Model | Accuracy | Churn Recall | Churn F1 |
-|---|---|---|---|
-| Random Forest | 77.7% | 0.58 | 0.58 |
-| XGBoost | **78.2%** | **0.61** | **0.60** |
-
-**Best default model: XGBoost**
-
----
-
-## Hyperparameter Tuning
-
-`RandomizedSearchCV` was used to tune both top models.
-
-### Random Forest — Best Parameters
-
-```json
-{
-  "n_estimators": 100,
-  "min_samples_split": 5,
-  "min_samples_leaf": 1,
-  "max_features": "log2",
-  "max_depth": null,
-  "class_weight": "balanced"
-}
-```
-
-| Metric | Value |
-|---|---|
-| Accuracy | 77.9% |
-| Churn Recall | 0.61 |
-| Churn F1 | 0.59 |
-
-Marginal improvement over default Random Forest.
-
----
-
-### XGBoost — Best Parameters
-
-```json
-{
-  "subsample": 0.6,
-  "n_estimators": 200,
-  "max_depth": 10,
-  "learning_rate": 0.05,
-  "gamma": 0,
-  "colsample_bytree": 1.0
-}
-```
-
-| Metric | Value |
-|---|---|
-| Accuracy | 78.1% |
-| Churn Recall | 0.57 |
-| Churn F1 | 0.58 |
-
-Tuning slightly degraded XGBoost — the default configuration generalized better on this dataset.
-
----
-
-## Final Model Comparison
-
-| Model | Accuracy | Churn Recall | Churn F1 | Notes |
-|---|---|---|---|---|
-| Baseline (Dummy) | 73.5% | 0% | 0.00 | Predicts all non-churn |
-| Decision Tree | 78.1% | ~0.57 | ~0.57 | Weakest ensemble |
-| RF (Default) | 77.7% | 0.58 | 0.58 | Good baseline |
-| RF (Tuned) | 77.9% | 0.61 | 0.59 | Slight improvement |
-| XGBoost (Tuned) | 78.1% | 0.57 | 0.58 | Slight drop vs default |
-| **XGBoost (Default)** | **78.2%** | **0.61** | **0.60** | **✅ Best overall** |
-
-**Final model: Default XGBoost**
-- +6–7% accuracy improvement over baseline
-- Churn recall improved from 0% → 61%
-
----
-
-## Deployment
-
-The model is deployed as a **Flask web application** with three pages:
-
-### Predict
-- Input form for all 19 customer features
-- Returns churn probability, prediction (Churn / No Churn), and risk level (Low / Medium / High / Critical)
-- Every prediction is automatically saved to the database
-
-### Dashboard
-- Today's summary: total predictions, high risk customers, average churn risk
-- Risk distribution donut chart (Low / Medium / High / Critical)
-
-### History
-- Last 20 predictions with probability, risk level, prediction, and timestamp
-
-### Tech Stack
-
-| Layer | Technology |
-|---|---|
-| Model | XGBoost (Pickle serialized) |
-| Backend | Flask + Gunicorn |
-| Database | Supabase (PostgreSQL) |
-| Hosting | Render |
-
-### Supabase Integration
-
-Predictions are persisted in a **Supabase PostgreSQL** database, replacing ephemeral SQLite storage. SQLite on Render resets on every redeploy since Render's filesystem is ephemeral — Supabase persists permanently regardless of restarts or redeployments.
-
-The `churn_predictions` table stores all 19 input features alongside the prediction result, enabling future analytics like churn rate by contract type, internet service, or tenure band.
-
-Credentials are stored securely in **Render Environment Variables** and never committed to the repository.
-
----
-
-## Project Structure
-
-```
-customer_churn/
-├── app.py                      # Flask application
-├── customer_churn_model.pkl    # Serialized XGBoost model
-├── encoders.pkl                # Label encoders for categorical features
-├── requirements.txt            # Python dependencies
-├── static/
-│   ├── css/
-│   └── js/main.js
-└── templates/
-    ├── index.html
-    ├── dashboard.html
-    └── history.html
-```
-
----
-
-## Requirements
-
-```
-flask
-gunicorn
-pandas
-numpy
-scikit-learn
-xgboost
-supabase
-```
-
-Install with:
+From this folder, with Python 3.12:
 
 ```bash
-pip install flask gunicorn pandas numpy scikit-learn xgboost supabase
+pip install -r requirements-dev.txt
+python train.py          # rebuilds churn_model.joblib
+python -m pytest         # tests; no database needed
+python app.py            # http://localhost:5000
 ```
 
----
+To save predictions, set `SUPABASE_URL` and `SUPABASE_KEY` (see `.env.example`; the app reads environment variables, it does not load a `.env` file). Without them the app still predicts, and History and Summary stay empty.
 
-## How to Run Locally
+For deployment, `pip install -r requirements.txt` and `gunicorn app:app`.
 
-```bash
-# 1. Clone the repository
-git clone https://github.com/yourusername/customer-churn.git
-cd customer_churn
+## API
 
-# 2. Install dependencies
-pip install -r requirements.txt
+`POST /predict` with all 19 fields as JSON returns:
 
-# 3. Set environment variables
-export SUPABASE_URL="your_supabase_url"
-export SUPABASE_KEY="your_anon_key"
-
-# 4. Run the app
-python app.py
+```json
+{"prediction": "Churn", "churn_probability": 71.4, "risk_level": "High"}
 ```
 
----
+Unknown categories, out-of-range numbers, missing fields and contradictions (such as multiple lines without phone service) return 400 with an `error` message.
 
-## Key Takeaways
+| Risk level | Probability |
+|---|---|
+| Low | below 33% |
+| Medium | 33% to 60% |
+| High | 60% to 80% |
+| Critical | 80% and above |
 
-- Baseline accuracy is misleading without recall and F1 — always evaluate on the minority class
-- SMOTE significantly improves minority class detection during training
-- Default XGBoost outperformed all tuned configurations on this dataset — tuning does not always help
-- Churn recall (the most business-critical metric) improved from 0% → 61%
-- SQLite is unsuitable for cloud deployments with ephemeral filesystems — Supabase provides reliable persistent storage
-- The full pipeline is production-ready with saved models, encoders, and a live database backend
+## Files
+
+| File | Purpose |
+|---|---|
+| `Churn_ML.ipynb` | Exploration and the reasoning behind the choices |
+| `schema.py` | Input fields and allowed values |
+| `train.py` | Builds `churn_model.joblib` |
+| `app.py`, `templates/`, `static/` | Web app |
+| `test_app.py` | Tests |

@@ -53,29 +53,23 @@ document.getElementById("churnForm").addEventListener("submit", async (e) => {
     });
 
     const prediction = await response.json();
+    if (!response.ok) {
+      throw new Error(prediction.error || "The prediction failed.");
+    }
 
     loading.style.display = "none";
     submitBtn.disabled = false;
     submitBtn.innerText = "Predict Churn";
 
     const prob = prediction.churn_probability;
+    const risks = {
+      Low: ["✅", "Low Churn Risk"],
+      Medium: ["🟠", "Medium Churn Risk"],
+      High: ["⚠️", "High Churn Risk"],
+      Critical: ["🚨", "Critical Churn Risk"],
+    };
+    const [riskEmoji, riskLabel] = risks[prediction.risk_level];
 
-    let riskLabel = "";
-    let riskEmoji = "";
-
-    if (prob >= 80) {
-      riskLabel = "Critical Churn Risk";
-      riskEmoji = "🚨";
-    } else if (prob >= 60) {
-      riskLabel = "High Churn Risk";
-      riskEmoji = "⚠️";
-    } else if (prob >= 40) {
-      riskLabel = "Medium Churn Risk";
-      riskEmoji = "🟠";
-    } else {
-      riskLabel = "Low Churn Risk";
-      riskEmoji = "✅";
-    }
     modalResult.innerHTML = `
   <h2>${riskEmoji} ${riskLabel}</h2>
 
@@ -94,10 +88,8 @@ document.getElementById("churnForm").addEventListener("submit", async (e) => {
     submitBtn.disabled = false;
     submitBtn.innerText = "Predict Churn";
 
-    modalResult.innerHTML = `
-      <h2>❌ Error</h2>
-      <p>${error.message}</p>
-    `;
+    modalResult.innerHTML = `<h2>❌ Error</h2><p></p>`;
+    modalResult.querySelector("p").textContent = error.message;
     modal.style.display = "flex";
   }
 });

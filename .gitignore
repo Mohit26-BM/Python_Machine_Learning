@@ -1,0 +1,13 @@
+# secrets
+.env
+.env.*
+!.env.example
+
+# local data and caches
+*.db
+__pycache__/
+.pytest_cache/
+.ipynb_checkpoints/
+venv/
+.venv/
+chroma_books_Database/

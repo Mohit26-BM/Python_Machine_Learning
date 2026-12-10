@@ -21,8 +21,11 @@
             <div class="page-header">
                <div class="hero-eyebrow" style="margin-bottom:12px;">Atmospheric Input</div>
                <h2>Enter Weather Parameters</h2>
-               <p>Provide current meteorological readings to generate a rainfall prediction.</p>
+               <p>Enter one day's readings to estimate whether it was a rainy day.</p>
             </div>
+            {% if error %}
+            <p role="alert" style="color: var(--warning); margin-bottom: 16px;">{{ error }}</p>
+            {% endif %}
             <div class="form-card">
                <form action="/result" method="POST">
                   <!-- Pressure & Dew -->
@@ -30,11 +33,11 @@
                   <div class="form-grid">
                      <div class="form-group">
                         <label>Pressure <span class="unit">hPa</span></label>
-                        <input type="number" name="pressure" step="0.1" placeholder="e.g. 1021.5" required />
+                        <input type="number" name="pressure" step="0.1" min="950" max="1070" placeholder="e.g. 1021.5" required />
                      </div>
                      <div class="form-group">
                         <label>Dew Point <span class="unit">°C</span></label>
-                        <input type="number" name="dewpoint" step="0.1" placeholder="e.g. 15.6" required />
+                        <input type="number" name="dewpoint" step="0.1" min="-20" max="35" placeholder="e.g. 15.6" required />
                      </div>
                   </div>
                   <!-- Humidity & Cloud -->
@@ -50,7 +53,7 @@
                      </div>
                      <div class="form-group">
                         <label>Sunshine <span class="unit">hrs</span></label>
-                        <input type="number" name="sunshine" step="0.1" min="0" placeholder="e.g. 4.2" required />
+                        <input type="number" name="sunshine" step="0.1" min="0" max="24" placeholder="e.g. 4.2" required />
                      </div>
                   </div>
                   <!-- Wind -->
@@ -62,11 +65,11 @@
                      </div>
                      <div class="form-group">
                         <label>Wind Speed <span class="unit">km/h</span></label>
-                        <input type="number" name="windspeed" step="0.1" min="0" placeholder="e.g. 22.5" required />
+                        <input type="number" name="windspeed" step="0.1" min="0" max="150" placeholder="e.g. 22.5" required />
                      </div>
                   </div>
                   <button type="submit" class="submit-btn">
-                  Analyze &amp; Predict Rainfall →
+                  Estimate Rainfall →
                   </button>
                </form>
             </div>

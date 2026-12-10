@@ -1,259 +1,62 @@
-# RainCast: Rainfall Prediction System
+# RainCast: was it a rainy day?
 
-A machine learning web application that predicts the likelihood of rainfall from atmospheric measurements, built with Flask and deployed on Render.
+A Flask app that estimates, from one day's weather readings, whether that day was rainy.
 
-[Check here!](https://raincast-rainfall-predictor.onrender.com)
+**Live demo:** [RainCast](https://raincast-rainfall-predictor.onrender.com)
 
-## System Overview
+**It is not a forecast.** Cloud cover and sunshine are measured over the day itself.
 
-The system implements:
+## Result
 
-* **Decision Tree**
-* **Random Forest**
-* **XGBoost**
+366 days, 249 of them rainy. Averages over the same 100 test folds (5-fold cross-validation, repeated 20 times):
 
-Class imbalance is handled using class weighting. Hyperparameter tuning is performed using GridSearchCV with 5-fold cross-validation.
+| Method | Accuracy | Rainy days caught | Dry days caught | ROC AUC |
+| --- | --- | --- | --- | --- |
+| Always rain | 68% | 100% | 0% | 0.50 |
+| One split on cloud cover | 79% | 82% | 71% | 0.77 |
+| **Logistic Regression (used)** | 78% | 80% | **74%** | 0.87 |
+| Random Forest | 80% | 87% | 64% | 0.86 |
+| XGBoost | 77% | 85% | 61% | 0.82 |
+| Decision Tree | 74% | 80% | 59% | 0.70 |
 
----
+The methods are close, and one cut on cloud cover is nearly as accurate as any of them. Logistic Regression is used because it ranks days as well as the forest, catches more dry days and can be explained. Its classes are weighted equally, so the app calls the output a rain score, not a probability.
 
-## Application Pages
+## Can it forecast tomorrow?
 
-| Page | Route | Description |
-| ---- | ----- | ----------- |
-| Overview | `/` | Model metrics, dataset summary, feature influence guide |
-| Predict | `/predict` | Form-based single prediction |
-| Result | `/result` | Prediction outcome with probability ring |
-| What-If Simulator | `/whatif` | Live slider-based interactive prediction |
+Barely. From today's readings, tested in date order: 73% for a Random Forest, 70% for "same as today", 68% for "always rain".
 
----
+## Method
 
-## Dataset Overview
+One pipeline: fill gaps, scale, Logistic Regression, using pressure, dew point, humidity, cloud cover, sunshine, wind direction and wind speed. The temperature columns are dropped because they move with dew point. The notebook ends with what the first version got wrong.
 
-The dataset contains **366 daily weather observations**.
+## Run it
 
-### Features Used
+From this folder, with Python 3.12:
 
-| Feature Name  | Description                             |
-| ------------- | --------------------------------------- |
-| pressure      | Atmospheric pressure                    |
-| dewpoint      | Dew point temperature                   |
-| humidity      | Relative humidity (%)                   |
-| cloud         | Cloud coverage                          |
-| sunshine      | Sunshine duration                       |
-| winddirection | Wind direction (degrees)                |
-| windspeed     | Wind speed                              |
-| rainfall      | Target variable (1 = Rain, 0 = No Rain) |
-
----
-
-## Data Preprocessing
-
-### Feature Selection
-
-Highly correlated temperature variables (`maxtemp`, `temparature`, `mintemp`) were removed after correlation analysis.
-
-`dewpoint` was retained due to stronger correlation with rainfall and physical relevance.
-
-### Train-Test Split
-
-* 80% Training
-* 20% Testing
-* Stratified split used to preserve class distribution
-
-### Class Imbalance Handling
-
-* `class_weight="balanced"` for Decision Tree and Random Forest
-* `scale_pos_weight` for XGBoost
-
-This prevents data loss and avoids leakage.
-
----
-
-## Data Distribution After Stratified Split
-
-| Dataset  | Rain (1) | No Rain (0) | Total |
-| -------- | -------- | ----------- | ----- |
-| Training | 199      | 93          | 292   |
-| Test     | 50       | 24          | 74    |
-
----
-
-## Models Implemented
-
-1. Decision Tree
-2. Random Forest
-3. XGBoost
-
-Primary evaluation metric: **F1 Score**
-
----
-
-## Cross-Validation Performance (5-Fold)
-
-| Model         | Mean F1 Score | Mean Accuracy |
-| ------------- | ------------- | ------------- |
-| Decision Tree | 0.7471        | 0.6611        |
-| Random Forest | 0.8458        | 0.7840        |
-| XGBoost       | 0.8064        | 0.7430        |
-
----
-
-## Test Set Performance
-
-### Decision Tree
-
-| Metric    | Class 0 (No Rain) | Class 1 (Rain) |
-| --------- | ----------------- | -------------- |
-| Precision | 0.57              | 0.78           |
-| Recall    | 0.54              | 0.80           |
-| F1        | 0.55              | 0.79           |
-
-| Metric   | Value  |
-| -------- | ------ |
-| Accuracy | 71.62% |
-
-Confusion Matrix:
-
-|          | Pred 0 | Pred 1 |
-| -------- | ------ | ------ |
-| Actual 0 | 13     | 11     |
-| Actual 1 | 10     | 40     |
-
----
-
-### Random Forest (Base)
-
-| Metric    | Class 0 (No Rain) | Class 1 (Rain) |
-| --------- | ----------------- | -------------- |
-| Precision | 0.75              | 0.83           |
-| Recall    | 0.62              | 0.90           |
-| F1        | 0.68              | 0.87           |
-
-| Metric   | Value  |
-| -------- | ------ |
-| Accuracy | 81.08% |
-
-Confusion Matrix:
-
-|          | Pred 0 | Pred 1 |
-| -------- | ------ | ------ |
-| Actual 0 | 15     | 9      |
-| Actual 1 | 5      | 45     |
-
----
-
-### XGBoost
-
-| Metric    | Class 0 (No Rain) | Class 1 (Rain) |
-| --------- | ----------------- | -------------- |
-| Precision | 0.57              | 0.78           |
-| Recall    | 0.54              | 0.80           |
-| F1        | 0.55              | 0.79           |
-
-| Metric   | Value  |
-| -------- | ------ |
-| Accuracy | 71.62% |
-
-Confusion Matrix:
-
-|          | Pred 0 | Pred 1 |
-| -------- | ------ | ------ |
-| Actual 0 | 13     | 11     |
-| Actual 1 | 10     | 40     |
-
----
-
-## Hyperparameter Tuning (Random Forest)
-
-GridSearchCV (5-Fold, scoring = F1)
-
-### Best Parameters
-
-```python
-{
- 'max_depth': 10,
- 'max_features': 'sqrt',
- 'min_samples_leaf': 1,
- 'min_samples_split': 5,
- 'n_estimators': 100
-}
+```bash
+pip install -r requirements-dev.txt
+python train.py          # rebuilds rainfall_model.joblib
+python -m pytest         # tests; no database needed
+python app.py            # http://localhost:5000
 ```
 
-### Tuned Model Performance
+For deployment, `pip install -r requirements.txt` and `gunicorn app:app`.
 
-| Metric        | Value  |
-| ------------- | ------ |
-| Best CV F1    | 0.8729 |
-| CV Accuracy   | 0.8184 |
-| Test Accuracy | 81.08% |
-| Test F1       | 86.27% |
+## Saving predictions
 
-### Per-Class Metrics (Test Set)
+Optional. Set `SUPABASE_URL` and `SUPABASE_KEY` as environment variables (see `.env.example`).
 
-| Metric    | Class 0 (No Rain) | Class 1 (Rain) |
-| --------- | ----------------- | -------------- |
-| Precision | 0.73              | 0.85           |
-| Recall    | 0.67              | 0.88           |
-| F1        | 0.70              | 0.86           |
+**Use the anon key, never the service-role key**, which bypasses all access rules. The app only inserts, so allow just that:
 
----
-
-## Final Model Selection
-
-Random Forest (Tuned) was selected because:
-
-* Highest cross-validated F1 score (0.8729)
-* Most stable across folds
-* Strong precision-recall balance on the minority class
-* Minimal overfitting
-* Best CV Accuracy (0.8184)
-
----
-
-## Key Insights
-
-* Ensemble methods outperform a single Decision Tree.
-* Random Forest provides the most stable performance.
-* Class weighting outperforms downsampling.
-* Cross-validation aligns with test performance.
-* Dataset size limits performance ceiling.
-
----
-
-## Tech Stack
-
-| Layer | Technology |
-| ----- | ---------- |
-| Backend | Flask, Python |
-| ML | scikit-learn, XGBoost |
-| Database | Supabase (PostgreSQL) — stores all predictions |
-| Frontend | HTML, CSS, Vanilla JS |
-| Deployment | Render |
-
----
-
-## Environment Variables
-
-```makefile
-SUPABASE_URL=https://your-project-id.supabase.co
-SUPABASE_KEY=your-service-role-key
+```sql
+alter table rain_predictions enable row level security;
+create policy "anon can insert" on rain_predictions for insert to anon with check (true);
 ```
 
----
+## Pages
 
-## Project Status
-
-* Data cleaned
-* No leakage
-* Class imbalance handled
-* Cross-validation completed
-* Hyperparameter tuning completed
-* Model saved
-* Web application built
-* Supabase integration complete
-* Deployed to Render
-
-
-
-
-
+| Route | What it does |
+| --- | --- |
+| `/` | Results and what the model weighs |
+| `/predict` | Enter one day's readings |
+| `/whatif` | Move sliders and watch the score; nothing is saved |

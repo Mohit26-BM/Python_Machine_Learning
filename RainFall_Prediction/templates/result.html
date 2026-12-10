@@ -56,7 +56,7 @@
     </div>
 
     <div class="result-card">
-      <div class="result-label">Prediction Result</div>
+      <div class="result-label">Estimate</div>
       <div class="result-title {{ 'rain' if is_rain else 'no-rain' }}">{{ prediction }}</div>
 
       <!-- Animated SVG Ring -->
@@ -77,10 +77,10 @@
         </div>
       </div>
 
-      <div class="prob-label">Rainfall Probability</div>
+      <div class="prob-label">Rain Score (out of 100)</div>
 
       <a href="/predict" class="cta-button" style="display:inline-flex; justify-content:center; text-decoration:none;">
-        Run Another Prediction
+        Try Another Day
       </a>
 
       <br/>

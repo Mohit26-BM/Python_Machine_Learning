@@ -1,7 +1,7 @@
-flask
-gunicorn
-scikit-learn
-supabase
-joblib
-pandas
-numpy
+Flask==3.0.3
+pandas==2.2.2
+numpy==1.26.4
+scikit-learn==1.7.2
+joblib==1.5.2
+supabase==2.28.0
+gunicorn==23.0.0

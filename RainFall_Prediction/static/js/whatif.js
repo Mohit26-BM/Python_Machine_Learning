@@ -77,6 +77,7 @@ async function fetchPrediction() {
       body: JSON.stringify(payload),
     });
     const data = await res.json();
+    if (!res.ok) throw new Error(data.error);
     updateUI(data.prediction, data.probability);
   } catch (e) {
     console.error("Prediction error:", e);

@@ -1,25 +1,79 @@
-from flask import Flask, render_template, request
+import math
+import os
+from pathlib import Path
+
 import joblib
 import pandas as pd
-from supabase import create_client
-from flask import Flask, render_template, request, jsonify
-#from dotenv import load_dotenv
-import os
+from flask import Flask, jsonify, render_template, request
 
-#load_dotenv()
+from schema import FEATURES, FIELDS
 
 app = Flask(__name__)
 
-# Load trained model
-model = joblib.load("rainfall_model.pkl")
+BASE_DIR = Path(__file__).resolve().parent
+bundle = joblib.load(BASE_DIR / "rainfall_model.joblib")
+model = bundle["pipeline"]
 
-# Init Supabase client
-supabase = create_client(os.getenv("SUPABASE_URL"), os.getenv("SUPABASE_KEY"))
+
+def connect_database():
+    url, key = os.getenv("SUPABASE_URL"), os.getenv("SUPABASE_KEY")
+    if not (url and key):
+        app.logger.warning("SUPABASE_URL / SUPABASE_KEY not set: predictions will not be saved.")
+        return None
+    from supabase import create_client
+
+    return create_client(url, key)
+
+
+supabase = connect_database()
+
+
+class InvalidInput(ValueError):
+    pass
+
+
+def validate(data):
+    """Return the readings as numbers, or raise InvalidInput."""
+    if not hasattr(data, "get"):
+        raise InvalidInput("Send the weather readings as a JSON object.")
+
+    missing = [FIELDS[name][0] for name in FEATURES if data.get(name) in (None, "")]
+    if missing:
+        raise InvalidInput(f"Missing: {', '.join(missing)}")
+
+    readings = {}
+    for name, (label, unit, low, high) in FIELDS.items():
+        value = data.get(name)
+        try:
+            number = float("nan") if isinstance(value, bool) else float(value)
+        except (TypeError, ValueError):
+            number = float("nan")
+        if not math.isfinite(number) or not low <= number <= high:
+            raise InvalidInput(f"{label} must be a number from {low} to {high} {unit}.")
+        readings[name] = number
+
+    return readings
+
+
+def estimate(readings):
+    score = float(model.predict_proba(pd.DataFrame([readings])[FEATURES])[0, 1])
+    text = "Rainfall Expected" if score >= 0.5 else "No Rainfall Expected"
+    return text, round(score * 100, 2)
 
 
 @app.route("/")
 def home():
-    return render_template("home.html")
+    weights = sorted(bundle["weights"].items(), key=lambda item: abs(item[1]), reverse=True)
+    return render_template(
+        "home.html",
+        comparison=bundle["comparison"],
+        next_day=bundle["next_day"],
+        weights=weights,
+        largest=abs(weights[0][1]),
+        fields=FIELDS,
+        rows=bundle["rows"],
+        rain_days=bundle["rain_days"],
+    )
 
 
 @app.route("/predict")
@@ -30,57 +84,21 @@ def predict_page():
 @app.route("/result", methods=["POST"])
 def result():
     try:
-        input_data = [
-            float(request.form["pressure"]),
-            float(request.form["dewpoint"]),
-            float(request.form["humidity"]),
-            float(request.form["cloud"]),
-            float(request.form["sunshine"]),
-            float(request.form["winddirection"]),
-            float(request.form["windspeed"]),
-        ]
+        readings = validate(request.form)
+    except InvalidInput as error:
+        return render_template("predict.html", error=str(error)), 400
 
-        input_df = pd.DataFrame(
-            [input_data],
-            columns=[
-                "pressure",
-                "dewpoint",
-                "humidity",
-                "cloud",
-                "sunshine",
-                "winddirection",
-                "windspeed",
-            ],
-        )
+    text, score = estimate(readings)
 
-        prediction = model.predict(input_df)[0]
-        probability = model.predict_proba(input_df)[0][1]
-        result_text = "Rainfall Expected" if prediction == 1 else "No Rainfall Expected"
+    if supabase is not None:
+        try:
+            supabase.table("rain_predictions").insert(
+                {**readings, "prediction": text, "probability": score}
+            ).execute()
+        except Exception:
+            app.logger.exception("Could not save the prediction")
 
-        # Store in Supabase
-        supabase.table("rain_predictions").insert(
-            {
-                "pressure": input_data[0],
-                "dewpoint": input_data[1],
-                "humidity": input_data[2],
-                "cloud": input_data[3],
-                "sunshine": input_data[4],
-                "winddirection": input_data[5],
-                "windspeed": input_data[6],
-                "prediction": result_text,
-                "probability": round(probability * 100, 2),
-            }
-        ).execute()
-
-        return render_template(
-            "result.html",
-            prediction=result_text,
-            probability=round(probability * 100, 2),
-        )
-
-    except Exception as e:
-        print(f"Error: {e}")
-        return "Error processing input."
+    return render_template("result.html", prediction=text, probability=score)
 
 
 @app.route("/whatif")
@@ -91,34 +109,11 @@ def whatif_page():
 @app.route("/api/predict", methods=["POST"])
 def api_predict():
     try:
-        data = request.get_json()
-        input_df = pd.DataFrame(
-            [
-                {
-                    "pressure": float(data["pressure"]),
-                    "dewpoint": float(data["dewpoint"]),
-                    "humidity": float(data["humidity"]),
-                    "cloud": float(data["cloud"]),
-                    "sunshine": float(data["sunshine"]),
-                    "winddirection": float(data["winddirection"]),
-                    "windspeed": float(data["windspeed"]),
-                }
-            ]
-        )
-
-        prediction = model.predict(input_df)[0]
-        probability = model.predict_proba(input_df)[0][1]
-
-        return jsonify(
-            {
-                "prediction": (
-                    "Rainfall Expected" if prediction == 1 else "No Rainfall Expected"
-                ),
-                "probability": round(probability * 100, 2),
-            }
-        )
-    except Exception as e:
-        return jsonify({"error": str(e)}), 400
+        readings = validate(request.get_json(silent=True))
+    except InvalidInput as error:
+        return jsonify({"error": str(error)}), 400
+    text, score = estimate(readings)
+    return jsonify({"prediction": text, "probability": score})
 
 
 if __name__ == "__main__":

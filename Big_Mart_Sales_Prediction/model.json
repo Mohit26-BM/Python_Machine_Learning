@@ -1,0 +1,61 @@
+{
+  "outlets": {
+    "OUT010": {
+      "type": "Grocery Store",
+      "tier": "Tier 3",
+      "factor": 2.4106
+    },
+    "OUT013": {
+      "type": "Supermarket Type1",
+      "tier": "Tier 3",
+      "factor": 16.2558
+    },
+    "OUT017": {
+      "type": "Supermarket Type1",
+      "tier": "Tier 2",
+      "factor": 16.7885
+    },
+    "OUT018": {
+      "type": "Supermarket Type2",
+      "tier": "Tier 3",
+      "factor": 14.0847
+    },
+    "OUT019": {
+      "type": "Grocery Store",
+      "tier": "Tier 1",
+      "factor": 2.4346
+    },
+    "OUT027": {
+      "type": "Supermarket Type3",
+      "tier": "Tier 3",
+      "factor": 26.4234
+    },
+    "OUT035": {
+      "type": "Supermarket Type1",
+      "tier": "Tier 2",
+      "factor": 17.0402
+    },
+    "OUT045": {
+      "type": "Supermarket Type1",
+      "tier": "Tier 2",
+      "factor": 15.5543
+    },
+    "OUT046": {
+      "type": "Supermarket Type1",
+      "tier": "Tier 1",
+      "factor": 16.0347
+    },
+    "OUT049": {
+      "type": "Supermarket Type1",
+      "tier": "Tier 1",
+      "factor": 16.7384
+    }
+  },
+  "scores": {
+    "r2": 0.6052860920278198,
+    "mae": 749.6988377795387
+  },
+  "rows": 8523,
+  "min_price": 31.29,
+  "max_price": 266.8884
+}

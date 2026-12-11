@@ -1,345 +1,39 @@
-# BigMart Sales Prediction
+# BigMart Sales Estimate
 
-A full-stack machine learning web application that predicts outlet-level sales for BigMart products using a trained XGBoost model.
+How much will a product sell at a given outlet? A small Flask app over a one-line formula:
 
-Built with:
+**estimated sales = item price × a number for the outlet**
 
-* Flask
-* Vanilla JavaScript
-* Supabase (for live data persistence)
+## Result
 
----
+5-fold cross-validation on 8,523 records (1,559 products, 10 outlets):
 
-## Overview
+| Method | R² | Typical error (MAE) |
+| --- | --- | --- |
+| **Price × one number per outlet** | **0.605** | **₹750** |
+| XGBoost, tuned, all 10 columns | 0.600 | ₹757 |
+| Random Forest, all 10 columns | 0.596 | ₹758 |
+| XGBoost, default settings | 0.523 | ₹825 |
 
-The BigMart dataset contains sales data for **1,559 products across 10 outlets**.
-The goal is to predict:
+The formula is as accurate as the larger models, can be explained in one sentence and needs no machine learning libraries to run. Price and outlet carry the information; the product's weight, type, fat content and visibility add nothing measurable.
 
-```bash
-Item_Outlet_Sales
-```
+The [notebook](Big_Mart_Sales_Prediction.ipynb) shows how this was found, and what the first version got wrong.
 
-— the sales of each product in each store.
+## Limits
 
-This app exposes the trained model through four interactive interfaces:
+- Estimates are rough: sales vary widely at the same price and outlet.
+- It covers only these 10 outlets and prices within the data's range (about ₹31 to ₹267).
+- One snapshot of one chain.
 
-1. Standard prediction form
-2. What-if simulator
-3. Scenario comparator
-4. Live analytics dashboard
+## Run it
 
-All pages use:
-
-* The same trained model
-* The same encoding pipeline
-
----
-
-## Model Performance
-
-| Metric           | Value   |
-| ---------------- | ------- |
-| Algorithm        | XGBoost |
-| R² Score         | 0.5887  |
-| MAE              | 787.76  |
-| Training Records | 8,523   |
-
-### Key Insight
-
-**Outlet Type accounts for ~70% of total feature importance.**
-
-Where a product is sold matters far more than what the product is.
-
-* Switching from *Grocery Store* → *Supermarket Type3* can shift predictions by ₹2,000+
-* Changing Item Type or Visibility typically moves predictions by < ₹50
-
----
-
-## Project Structure
+From this folder, with Python 3.12:
 
 ```bash
-bigmart/
-├── app.py
-├── best_model.pkl
-├── model_columns.pkl
-│
-├── templates/
-│   ├── index.html
-│   ├── predict.html
-│   ├── simulator.html
-│   ├── compare.html
-│   ├── dashboard.html
-│   └── insights.html
-│
-└── static/
-    ├── css/
-    │   ├── style.css
-    │   ├── simulator.css
-    │   ├── compare.css
-    │   ├── dashboard.css
-    │   └── insights.css
-    │
-    └── js/
-        ├── main.js
-        ├── predict.js
-        ├── simulator.js
-        ├── compare.js
-        ├── dashboard.js
-        └── insights.js
+pip install -r requirements-dev.txt
+python train.py          # rebuilds model.json
+python -m pytest         # tests
+python app.py            # http://localhost:5000
 ```
 
----
-
-## Pages
-
-### `/` — Home
-
-Landing page with project overview and entry point to the simulator.
-
-### `/predict`
-
-Standard form for entering item and outlet details.
-Every submission saves predictions to Supabase.
-
-### `/simulator`
-
-Live what-if interface:
-
-* Sliders for MRP, Weight, Visibility
-* Dropdowns for categorical fields
-* ~120ms debounced API prediction updates
-* Sparkline (last 20 predictions)
-* Delta indicator (shows prediction shift)
-
-### `/compare`
-
-Outlet comparison tool:
-
-* Shared item fields
-* Different outlet configurations
-* Single `/api/compare` call
-* Bar chart
-* % difference
-* Winner badge
-* Diff table
-* Business recommendation
-
-### `/dashboard`
-
-Live analytics via Supabase:
-
-* Total predictions
-* Average vs dataset average
-* Highest prediction
-* Top outlet type
-* Timeline chart
-* Outlet type bar chart
-* Histogram
-* Location doughnut
-* MRP vs Sales scatter
-* Recent predictions table
-
-### `/insights`
-
-Feature importance visualization from:
-
-```python
-model.feature_importances_
-```
-
-Includes:
-
-* Grouped dummy features
-* Horizontal bar chart
-* Ranked list
-* Business takeaways
-* Model hyperparameters
-
----
-
-## Setup
-
-### Requirements
-
-```bash
-flask
-joblib
-numpy
-pandas
-scikit-learn
-xgboost
-supabase
-```
-
-Install:
-
-```bash
-pip install flask joblib numpy pandas scikit-learn xgboost supabase
-```
-
----
-
-### ▶ Running Locally
-
-```bash
-python app.py
-```
-
-App runs at:
-
-```bash
-http://127.0.0.1:5000
-```
-
----
-
-## Supabase Configuration
-
-Set credentials in either:
-
-* Environment variables
-* Directly in `app.py`
-
-```python
-SUPABASE_URL = "your_project_url"
-SUPABASE_KEY = "your_anon_key"
-```
-
-Also update credentials in:
-
-```bash
-static/js/dashboard.js
-```
-
----
-
-### Expected Table Schema
-
-```sql
-create table public.bigmart_predictions (
-  id bigint generated by default as identity not null,
-  created_at timestamp with time zone not null default now(),
-  item_weight double precision,
-  item_fat_content text,
-  item_visibility double precision,
-  item_type text,
-  item_mrp double precision,
-  outlet_identifier text,
-  outlet_year bigint,
-  outlet_size text,
-  outlet_location text,
-  outlet_type text,
-  predicted_sales double precision,
-  constraint bigmart_predictions_pkey primary key (id)
-);
-```
-
----
-
-## 🔢 Encoding Strategy
-
-The model was trained using **LabelEncoder** (not one-hot encoding).
-
-`app.py` replicates the exact encoding used during training.
-
-| Feature              | Encoding                                                       |
-| -------------------- | -------------------------------------------------------------- |
-| Item_Fat_Content     | Low Fat → 0, Regular → 1                                       |
-| Outlet_Type          | Grocery Store → 0, Supermarket Type1 → 1, Type2 → 2, Type3 → 3 |
-| Outlet_Size          | High → 0, Medium → 1, Small → 2                                |
-| Outlet_Location_Type | Tier 1 → 0, Tier 2 → 1, Tier 3 → 2                             |
-| Item_Type            | Alphabetical order (0–15)                                      |
-| Outlet_Identifier    | Alphabetical order (OUT010–OUT049 → 0–9)                       |
-
-Input normalization guards handle dirty values:
-
-* `LF` → Low Fat
-* `reg` → Regular
-
-Matching the preprocessing used during training.
-
----
-
-## 🔌 API Routes
-
-| Method | Route                     | Description                       |
-| ------ | ------------------------- | --------------------------------- |
-| GET    | `/`                       | Home page                         |
-| GET    | `/predict`                | Prediction page                   |
-| GET    | `/simulator`              | Simulator page                    |
-| GET    | `/compare`                | Comparison page                   |
-| GET    | `/dashboard`              | Analytics dashboard               |
-| GET    | `/insights`               | Feature insights                  |
-| POST   | `/api/predict`            | Single prediction + Supabase save |
-| POST   | `/api/compare`            | Dual prediction                   |
-| GET    | `/api/feature-importance` | Model feature importance          |
-
----
-
-### `/api/predict` Request Body
-
-```json
-{
-  "Item_Weight": 12.86,
-  "Item_Fat_Content": "Low Fat",
-  "Item_Visibility": 0.066,
-  "Item_Type": "Dairy",
-  "Item_MRP": 140.99,
-  "Outlet_Identifier": "OUT049",
-  "Outlet_Establishment_Year": 1999,
-  "Outlet_Size": "Medium",
-  "Outlet_Location_Type": "Tier 1",
-  "Outlet_Type": "Supermarket Type1"
-}
-```
-
----
-
-### `/api/compare` Request Body
-
-```json
-{
-  "a": { ...same fields... },
-  "b": { ...same fields with different outlet config... }
-}
-```
-
----
-
-## Data Ranges
-
-| Field           | Min     | Max      | Mean     |
-| --------------- | ------- | -------- | -------- |
-| Item MRP        | ₹31.29  | ₹266.89  | ₹140.99  |
-| Item Weight     | 4.56 kg | 21.35 kg | 12.86 kg |
-| Item Visibility | 0.000   | 0.328    | 0.066    |
-
-Valid Outlet Establishment Years:
-
-```bash
-1985, 1987, 1997, 1998, 1999, 2002, 2004, 2007, 2009
-```
-
----
-
-## Feature Importance
-
-| Feature                   | Importance |
-| ------------------------- | ---------- |
-| Outlet Type               | 70.8%      |
-| Item MRP                  | 9.9%       |
-| Outlet Establishment Year | 7.7%       |
-| Outlet Location Type      | 1.9%       |
-| Item Type                 | 1.9%       |
-| Item Visibility           | 1.8%       |
-| Outlet Size               | 1.6%       |
-| Outlet Identifier         | 1.5%       |
-| Item Fat Content          | 1.4%       |
-| Item Weight               | 1.3%       |
-
-### Interpretation
-
-The dominance of **Outlet Type** is a property of the dataset.
-
-Where a product is sold explains most of the variance in sales.
-Product-level features have measurably smaller effects.
+For deployment, `pip install -r requirements.txt` and `gunicorn app:app`. No database or environment variables are needed.

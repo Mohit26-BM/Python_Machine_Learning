@@ -1,7 +1,2 @@
-flask
-gunicorn
-pandas
-numpy
-scikit-learn
-xgboost
-supabase
+Flask==3.0.3
+gunicorn==23.0.0

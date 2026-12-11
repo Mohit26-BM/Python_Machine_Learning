@@ -1,151 +1,35 @@
-# Spam Mail Detection Using Machine Learning
+# SMS Spam Detection
 
-## Overview
+Recognising spam text messages from their words.
 
-This project implements a **spam mail detection system** using classical machine learning algorithms and Natural Language Processing (NLP) techniques. The goal is to classify emails as **Spam** or **Ham (Not Spam)** based on their textual content.
+## Result
 
-The workflow includes data preprocessing, feature extraction using TF-IDF, model training, evaluation, and building a simple predictive system for real-world email inputs.
+A linear SVM over words, word pairs and groups of 3 to 5 letters, tested once on 1,032 messages it never saw:
 
----
+- **90% of spam caught**
+- **97% of flagged messages really spam**
 
-## Dataset Description
+Cross-validation on the training data (5 folds, 5 repeats):
 
-* **Dataset name:** `mail_data.csv`
-* **Total samples:** 5,572 emails
-* **Features:**
+| Method | Spam caught | Flags that are right |
+| --- | --- | --- |
+| Rule: 5+ digits in a row, "£" or a link | 84% | 98% |
+| Naive Bayes | 69% | 100% |
+| Linear SVM, stop words removed | 87% | 98% |
+| **Linear SVM, words and letter groups** | **94%** | **99%** |
 
-  * `Message`: Email text
-  * `Category`: Label (`spam` or `ham`)
-* **Class distribution:**
+A one-line rule beats Naive Bayes and is not far behind the SVM.
 
-  * Ham: 4,825
-  * Spam: 747
+## Data
 
-The dataset is moderately imbalanced, which makes precision and recall important evaluation metrics in addition to accuracy.
+`mail_data.csv`: 5,572 **SMS** messages, of which 415 are exact repeats and are removed. 641 of the remaining 5,157 are spam.
 
----
+## Limits
 
-## Project Workflow
+- It misses modern scams such as "your account has been suspended", because the data has none.
+- Old SMS only; results say nothing about email.
+- Only the text is used, with no sender or link checks.
 
-1. **Data Loading**
+## Run it
 
-   * Load the dataset using Pandas.
-   * Handle missing values by replacing them with empty strings.
-
-2. **Label Encoding**
-
-   * Spam → `0`
-   * Ham → `1`
-
-3. **Train-Test Split**
-
-   * 80% training data
-   * 20% testing data
-   * Fixed random state for reproducibility
-
-4. **Feature Extraction**
-
-   * Text data converted into numerical vectors using **TF-IDF Vectorization**
-   * Stop words removed
-   * All text converted to lowercase
-
-5. **Model Training**
-
-   * Multiple machine learning classifiers are trained and evaluated:
-
-     * Logistic Regression
-     * Naive Bayes
-     * Random Forest
-     * Decision Tree
-     * Support Vector Machine (Linear Kernel)
-
-6. **Evaluation Metrics**
-
-   * Accuracy
-   * Precision
-   * Recall
-   * F1-score
-   * Confusion Matrix
-
-7. **Predictive System**
-
-   * Classifies new, unseen email text as Spam or Ham
-
----
-
-## Models Used
-
-* Logistic Regression
-* Multinomial Naive Bayes
-* Random Forest Classifier
-* Decision Tree Classifier
-* Support Vector Machine (Linear Kernel)
-
----
-
-## Model Performance Comparison
-
-| Model                  | Training Accuracy | Test Accuracy | Spam Recall | Ham Recall |
-| ---------------------- | ----------------: | ------------: | ----------: | ---------: |
-| Logistic Regression    |            96.77% |        96.68% |        0.76 |       1.00 |
-| Naive Bayes            |            98.07% |        97.31% |        0.81 |       1.00 |
-| Random Forest          |           100.00% |        97.58% |        0.83 |       1.00 |
-| Decision Tree          |           100.00% |        96.59% |        0.77 |       1.00 |
-| Support Vector Machine |            99.53% |        98.21% |        0.88 |       1.00 |
-
-**Key Observations:**
-
-* SVM achieved the best overall test accuracy.
-* Random Forest and Decision Tree show perfect training accuracy, indicating potential overfitting.
-* Naive Bayes performs very well despite its simplicity and low computational cost.
-* Spam recall is consistently lower than ham recall due to class imbalance.
-
----
-
-## Example Predictions
-
-```python
-input_mail = ["Congratulations! You've won a $1000 Walmart gift card. Click here to claim your prize."]
-Prediction: Spam
-
-input_mail = ["Hello, How are you doing today? I hope you're having a great day!"]
-Prediction: Ham
-```
-
----
-
-## Requirements
-
-Install the required dependencies before running the project:
-
-```bash
-pip install numpy pandas matplotlib seaborn scikit-learn
-```
-
----
-
-## How to Run
-
-1. Clone the repository
-2. Ensure `mail_data.csv` is in the project directory
-3. Run the Python script
-4. View evaluation metrics and confusion matrices
-5. Modify input text to test custom email predictions
-
----
-
-## Future Improvements
-
-* Handle class imbalance using techniques like SMOTE or class weighting
-* Perform hyperparameter tuning using GridSearchCV
-* Add cross-validation for more robust evaluation
-* Deploy the model as a web application using Flask or FastAPI
-* Experiment with deep learning models such as LSTM or Transformers
-
----
-
-## Conclusion
-
-This project demonstrates a complete end-to-end machine learning pipeline for spam detection using NLP techniques. It highlights the effectiveness of traditional ML models and provides a strong baseline for further experimentation and deployment.
-
----
+With Python 3.12, from this folder: `pip install -r requirements.txt`, then run `Spam_Detection.ipynb`. The notebook ends with what the first version got wrong.

@@ -1,0 +1,13 @@
+[
+  "distance_km",
+  "no_of_passenger",
+  "pickup_hour",
+  "pickup_month",
+  "pickup_year",
+  "pickup_wday_Monday",
+  "pickup_wday_Saturday",
+  "pickup_wday_Sunday",
+  "pickup_wday_Thursday",
+  "pickup_wday_Tuesday",
+  "pickup_wday_Wednesday"
+]

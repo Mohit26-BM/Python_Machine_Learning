@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>H1N1 Vaccine Uptake Predictor</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+<div class="page">
+
+  <header class="page-header">
+    <h1>H1N1 Vaccine Uptake Predictor</h1>
+    <p class="subtitle">
+      Estimates the chance that a survey respondent with these answers got the H1N1 vaccine.
+      XGBoost, trained on {{ "{:,}".format(info.rows) }} responses from the 2009 pandemic (test ROC-AUC {{ info.roc_auc }}).
+      A learning project, not medical advice.
+    </p>
+  </header>
+
+  <div class="layout">
+    <form id="predict-form" class="form-panel">
+
+      <section class="field-group">
+        <h2>Behaviors &amp; Precautions</h2>
+        <div class="field-grid">
+          <label class="toggle-field">
+            <span>Took antiviral medication</span>
+            <input type="checkbox" name="antiviral_medication" />
+          </label>
+          <label class="toggle-field">
+            <span>Avoids close contact with others</span>
+            <input type="checkbox" name="contact_avoidance" />
+          </label>
+          <label class="toggle-field">
+            <span>Bought a face mask</span>
+            <input type="checkbox" name="bought_face_mask" />
+          </label>
+          <label class="toggle-field">
+            <span>Washes hands frequently</span>
+            <input type="checkbox" name="wash_hands_frequently" />
+          </label>
+          <label class="toggle-field">
+            <span>Avoids large gatherings</span>
+            <input type="checkbox" name="avoid_large_gatherings" />
+          </label>
+          <label class="toggle-field">
+            <span>Reduced time outside home</span>
+            <input type="checkbox" name="reduced_outside_home_cont" />
+          </label>
+          <label class="toggle-field">
+            <span>Avoids touching face</span>
+            <input type="checkbox" name="avoid_touch_face" />
+          </label>
+        </div>
+      </section>
+
+      <section class="field-group">
+        <h2>Doctor Recommendations &amp; Health</h2>
+        <div class="field-grid">
+          <label class="toggle-field">
+            <span>Doctor recommended H1N1 vaccine</span>
+            <input type="checkbox" name="dr_recc_h1n1_vacc" />
+          </label>
+          <label class="toggle-field">
+            <span>Doctor recommended seasonal vaccine</span>
+            <input type="checkbox" name="dr_recc_seasonal_vacc" />
+          </label>
+          <label class="toggle-field">
+            <span>Has a chronic medical condition</span>
+            <input type="checkbox" name="chronic_medic_condition" />
+          </label>
+          <label class="toggle-field">
+            <span>Contact with a child under 6 months</span>
+            <input type="checkbox" name="cont_child_undr_6_mnths" />
+          </label>
+          <label class="toggle-field">
+            <span>Is a healthcare worker</span>
+            <input type="checkbox" name="is_health_worker" />
+          </label>
+          <label class="toggle-field">
+            <span>Has health insurance</span>
+            <input type="checkbox" name="has_health_insur" />
+          </label>
+        </div>
+      </section>
+
+      <section class="field-group">
+        <h2>Worry &amp; Awareness</h2>
+        <div class="field-grid">
+          <div class="slider-field">
+            <div class="slider-label-row">
+              <span>H1N1 worry level</span>
+              <output for="h1n1_worry" id="h1n1_worry_out">Not worried at all</output>
+            </div>
+            <input type="range" id="h1n1_worry" name="h1n1_worry" min="0" max="3" step="1" value="0"
+              data-labels="Not worried at all,Not very worried,Somewhat worried,Very worried" />
+          </div>
+          <div class="slider-field">
+            <div class="slider-label-row">
+              <span>H1N1 awareness level</span>
+              <output for="h1n1_awareness" id="h1n1_awareness_out">No knowledge</output>
+            </div>
+            <input type="range" id="h1n1_awareness" name="h1n1_awareness" min="0" max="2" step="1" value="0"
+              data-labels="No knowledge,A little knowledge,A lot of knowledge" />
+          </div>
+        </div>
+      </section>
+
+      <section class="field-group">
+        <h2>Opinions &amp; Risk Perception</h2>
+        <div class="field-grid">
+          <div class="slider-field">
+            <div class="slider-label-row">
+              <span>H1N1 vaccine effectiveness (1-5)</span>
+              <output for="is_h1n1_vacc_effective" id="is_h1n1_vacc_effective_out">3</output>
+            </div>
+            <input type="range" id="is_h1n1_vacc_effective" name="is_h1n1_vacc_effective" min="1" max="5" step="1" value="3" />
+          </div>
+          <div class="slider-field">
+            <div class="slider-label-row">
+              <span>Perceived H1N1 risk (1-5)</span>
+              <output for="is_h1n1_risky" id="is_h1n1_risky_out">3</output>
+            </div>
+            <input type="range" id="is_h1n1_risky" name="is_h1n1_risky" min="1" max="5" step="1" value="3" />
+          </div>
+          <div class="slider-field">
+            <div class="slider-label-row">
+              <span>Worry about getting sick from H1N1 vaccine (1-5)</span>
+              <output for="sick_from_h1n1_vacc" id="sick_from_h1n1_vacc_out">3</output>
+            </div>
+            <input type="range" id="sick_from_h1n1_vacc" name="sick_from_h1n1_vacc" min="1" max="5" step="1" value="3" />
+          </div>
+          <div class="slider-field">
+            <div class="slider-label-row">
+              <span>Seasonal vaccine effectiveness (1-5)</span>
+              <output for="is_seas_vacc_effective" id="is_seas_vacc_effective_out">3</output>
+            </div>
+            <input type="range" id="is_seas_vacc_effective" name="is_seas_vacc_effective" min="1" max="5" step="1" value="3" />
+          </div>
+          <div class="slider-field">
+            <div class="slider-label-row">
+              <span>Perceived seasonal flu risk (1-5)</span>
+              <output for="is_seas_risky" id="is_seas_risky_out">3</output>
+            </div>
+            <input type="range" id="is_seas_risky" name="is_seas_risky" min="1" max="5" step="1" value="3" />
+          </div>
+          <div class="slider-field">
+            <div class="slider-label-row">
+              <span>Worry about getting sick from seasonal vaccine (1-5)</span>
+              <output for="sick_from_seas_vacc" id="sick_from_seas_vacc_out">3</output>
+            </div>
+            <input type="range" id="sick_from_seas_vacc" name="sick_from_seas_vacc" min="1" max="5" step="1" value="3" />
+          </div>
+        </div>
+      </section>
+
+      <section class="field-group">
+        <h2>Demographics &amp; Household</h2>
+        <div class="field-grid">
+          <div class="select-field">
+            <label for="age_bracket">Age bracket</label>
+            <select id="age_bracket" name="age_bracket">
+              <option>18 - 34 Years</option>
+              <option>35 - 44 Years</option>
+              <option>45 - 54 Years</option>
+              <option>55 - 64 Years</option>
+              <option>65+ Years</option>
+            </select>
+          </div>
+          <div class="select-field">
+            <label for="qualification">Education</label>
+            <select id="qualification" name="qualification">
+              <option>&lt; 12 Years</option>
+              <option>12 Years</option>
+              <option>Some College</option>
+              <option>College Graduate</option>
+            </select>
+          </div>
+          <div class="select-field">
+            <label for="race">Race</label>
+            <select id="race" name="race">
+              <option>White</option>
+              <option>Black</option>
+              <option>Hispanic</option>
+              <option>Other or Multiple</option>
+            </select>
+          </div>
+          <div class="select-field">
+            <label for="sex">Sex</label>
+            <select id="sex" name="sex">
+              <option>Female</option>
+              <option>Male</option>
+            </select>
+          </div>
+          <div class="select-field">
+            <label for="income_level">Income level</label>
+            <select id="income_level" name="income_level">
+              <option value="Below Poverty">Below Poverty</option>
+              <option value="&lt;= $75,000, Above Poverty">&lt;= $75,000, Above Poverty</option>
+              <option value="&gt; $75,000">&gt; $75,000</option>
+            </select>
+          </div>
+          <div class="select-field">
+            <label for="marital_status">Marital status</label>
+            <select id="marital_status" name="marital_status">
+              <option>Married</option>
+              <option>Not Married</option>
+            </select>
+          </div>
+          <div class="select-field">
+            <label for="housing_status">Housing status</label>
+            <select id="housing_status" name="housing_status">
+              <option>Own</option>
+              <option>Rent</option>
+            </select>
+          </div>
+          <div class="select-field">
+            <label for="employment">Employment</label>
+            <select id="employment" name="employment">
+              <option>Employed</option>
+              <option>Not in Labor Force</option>
+              <option>Unemployed</option>
+            </select>
+          </div>
+          <div class="select-field">
+            <label for="census_msa">Census MSA</label>
+            <select id="census_msa" name="census_msa">
+              <option>Non-MSA</option>
+              <option value="MSA, Not Principle  City">MSA, Not Principle City</option>
+              <option value="MSA, Principle City">MSA, Principle City</option>
+            </select>
+          </div>
+          <div class="slider-field">
+            <div class="slider-label-row">
+              <span>Number of other adults in household</span>
+              <output for="no_of_adults" id="no_of_adults_out">0</output>
+            </div>
+            <input type="range" id="no_of_adults" name="no_of_adults" min="0" max="3" step="1" value="0" />
+          </div>
+          <div class="slider-field">
+            <div class="slider-label-row">
+              <span>Number of children in household</span>
+              <output for="no_of_children" id="no_of_children_out">0</output>
+            </div>
+            <input type="range" id="no_of_children" name="no_of_children" min="0" max="3" step="1" value="0" />
+          </div>
+        </div>
+      </section>
+
+      <button type="submit" class="submit-btn">Predict</button>
+    </form>
+
+    <aside class="result-panel" id="result-panel">
+      <h2>Prediction</h2>
+      <div class="result-placeholder" id="result-placeholder">
+        Fill in the form and click <strong>Predict</strong> to see the result.
+      </div>
+      <div class="result-content" id="result-content" hidden>
+        <div class="hero-figure" id="hero-figure">0%</div>
+        <div class="meter-track">
+          <div class="meter-fill" id="meter-fill"></div>
+        </div>
+        <div class="verdict" id="verdict"></div>
+        <p class="threshold-note">Cut-off: {{ (info.threshold * 100)|round|int }}%, chosen on training data. A lower cut-off than 50% finds more of the people who were vaccinated, with more false alarms.</p>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>

@@ -21,8 +21,10 @@ Each project is self-contained and demonstrates a complete ML workflow from data
 | Classification | [Rainfall Prediction](https://raincast-rainfall-predictor.onrender.com)|
 | Classification | [Loan Approval Prediction](https://loan-approval-1-2wn7.onrender.com/)|
 | Classification | Loan Approval Prediction with PySpark       |
+| Classification | H1N1 Vaccine Uptake Prediction |
 | Regression     | [Medical Insurance Cost Prediction](https://insurance-predictor1.onrender.com)|
 | Regression     | House Price Prediction                      |
+| Regression     | Taxi Fare Prediction |
 | Regression     | [BigMart Sales Prediction](https://bigmartsales-urlm.onrender.com/)|
 | Clustering     | Customer Segmentation (K-Means)             |
 | NLP            | Text Classification using TF-IDF            |

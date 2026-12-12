@@ -27,6 +27,7 @@ Each project is self-contained and demonstrates a complete ML workflow from data
 | Regression     | Taxi Fare Prediction |
 | Regression     | [BigMart Sales Prediction](https://bigmartsales-urlm.onrender.com/)|
 | Clustering     | Customer Segmentation (K-Means)             |
+| Analysis       | Suicides in India, 2001-2012 (with state clustering) |
 | NLP            | Text Classification using TF-IDF            |
 | Visualization  | Data Analysis & Model Evaluation Dashboards |
 

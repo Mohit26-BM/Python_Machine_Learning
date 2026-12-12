@@ -13,7 +13,7 @@
     <h1>H1N1 Vaccine Uptake Predictor</h1>
     <p class="subtitle">
       Estimates the chance that a survey respondent with these answers got the H1N1 vaccine.
-      XGBoost, trained on {{ "{:,}".format(info.rows) }} responses from the 2009 pandemic (test ROC-AUC {{ info.roc_auc }}).
+      XGBoost, trained on {{ "{:,}".format(info.rows) }} responses from the 2009 pandemic (test ROC-AUC {{ info.roc_auc_answered }} for people who answered every question).
       A learning project, not medical advice.
     </p>
   </header>
@@ -112,45 +112,51 @@
         <div class="field-grid">
           <div class="slider-field">
             <div class="slider-label-row">
-              <span>H1N1 vaccine effectiveness (1-5)</span>
-              <output for="is_h1n1_vacc_effective" id="is_h1n1_vacc_effective_out">3</output>
+              <span>H1N1 vaccine effectiveness</span>
+              <output for="is_h1n1_vacc_effective" id="is_h1n1_vacc_effective_out">Somewhat effective</output>
             </div>
-            <input type="range" id="is_h1n1_vacc_effective" name="is_h1n1_vacc_effective" min="1" max="5" step="1" value="3" />
+            <input type="range" id="is_h1n1_vacc_effective" name="is_h1n1_vacc_effective" min="1" max="5" step="1" value="4"
+              data-labels=",Not at all effective,Not very effective,Don't know,Somewhat effective,Very effective" />
           </div>
           <div class="slider-field">
             <div class="slider-label-row">
-              <span>Perceived H1N1 risk (1-5)</span>
-              <output for="is_h1n1_risky" id="is_h1n1_risky_out">3</output>
+              <span>Risk of getting H1N1 without the vaccine</span>
+              <output for="is_h1n1_risky" id="is_h1n1_risky_out">Somewhat low</output>
             </div>
-            <input type="range" id="is_h1n1_risky" name="is_h1n1_risky" min="1" max="5" step="1" value="3" />
+            <input type="range" id="is_h1n1_risky" name="is_h1n1_risky" min="1" max="5" step="1" value="2"
+              data-labels=",Very low,Somewhat low,Don't know,Somewhat high,Very high" />
           </div>
           <div class="slider-field">
             <div class="slider-label-row">
-              <span>Worry about getting sick from H1N1 vaccine (1-5)</span>
-              <output for="sick_from_h1n1_vacc" id="sick_from_h1n1_vacc_out">3</output>
+              <span>Worry about getting sick from the H1N1 vaccine</span>
+              <output for="sick_from_h1n1_vacc" id="sick_from_h1n1_vacc_out">Not very worried</output>
             </div>
-            <input type="range" id="sick_from_h1n1_vacc" name="sick_from_h1n1_vacc" min="1" max="5" step="1" value="3" />
+            <input type="range" id="sick_from_h1n1_vacc" name="sick_from_h1n1_vacc" min="1" max="5" step="1" value="2"
+              data-labels=",Not at all worried,Not very worried,Don't know,Somewhat worried,Very worried" />
           </div>
           <div class="slider-field">
             <div class="slider-label-row">
-              <span>Seasonal vaccine effectiveness (1-5)</span>
-              <output for="is_seas_vacc_effective" id="is_seas_vacc_effective_out">3</output>
+              <span>Seasonal vaccine effectiveness</span>
+              <output for="is_seas_vacc_effective" id="is_seas_vacc_effective_out">Somewhat effective</output>
             </div>
-            <input type="range" id="is_seas_vacc_effective" name="is_seas_vacc_effective" min="1" max="5" step="1" value="3" />
+            <input type="range" id="is_seas_vacc_effective" name="is_seas_vacc_effective" min="1" max="5" step="1" value="4"
+              data-labels=",Not at all effective,Not very effective,Don't know,Somewhat effective,Very effective" />
           </div>
           <div class="slider-field">
             <div class="slider-label-row">
-              <span>Perceived seasonal flu risk (1-5)</span>
-              <output for="is_seas_risky" id="is_seas_risky_out">3</output>
+              <span>Risk of getting seasonal flu without the vaccine</span>
+              <output for="is_seas_risky" id="is_seas_risky_out">Somewhat low</output>
             </div>
-            <input type="range" id="is_seas_risky" name="is_seas_risky" min="1" max="5" step="1" value="3" />
+            <input type="range" id="is_seas_risky" name="is_seas_risky" min="1" max="5" step="1" value="2"
+              data-labels=",Very low,Somewhat low,Don't know,Somewhat high,Very high" />
           </div>
           <div class="slider-field">
             <div class="slider-label-row">
-              <span>Worry about getting sick from seasonal vaccine (1-5)</span>
-              <output for="sick_from_seas_vacc" id="sick_from_seas_vacc_out">3</output>
+              <span>Worry about getting sick from the seasonal vaccine</span>
+              <output for="sick_from_seas_vacc" id="sick_from_seas_vacc_out">Not at all worried</output>
             </div>
-            <input type="range" id="sick_from_seas_vacc" name="sick_from_seas_vacc" min="1" max="5" step="1" value="3" />
+            <input type="range" id="sick_from_seas_vacc" name="sick_from_seas_vacc" min="1" max="5" step="1" value="1"
+              data-labels=",Not at all worried,Not very worried,Don't know,Somewhat worried,Very worried" />
           </div>
         </div>
       </section>

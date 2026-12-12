@@ -4,33 +4,37 @@ Estimates whether a survey respondent got the H1N1 (2009 pandemic) vaccine from 
 
 ## Result
 
-On 5,342 respondents the models never saw. About 21% were vaccinated, so answering "no" for everyone is already 79% accurate.
+About 21% of respondents were vaccinated, so answering "no" for everyone is already 79% accurate. Models are chosen by 5-fold cross-validation on the training rows; the other columns are from 5,342 test respondents.
 
-| Model | Accuracy | Precision | Recall | F1 | ROC AUC |
-| --- | --- | --- | --- | --- | --- |
-| **XGBoost (used)** | 0.832 | 0.648 | 0.460 | 0.538 | **0.827** |
-| Logistic Regression | 0.836 | 0.683 | 0.424 | 0.523 | 0.823 |
-| Random Forest | 0.836 | 0.687 | 0.419 | 0.521 | 0.818 |
-| SVM | 0.838 | 0.691 | 0.430 | 0.530 | 0.805 |
-| Decision Tree | 0.822 | 0.620 | 0.418 | 0.499 | 0.797 |
-| Naive Bayes | 0.756 | 0.447 | 0.627 | 0.522 | 0.774 |
-| KNN | 0.823 | 0.683 | 0.316 | 0.432 | 0.772 |
+| Model | ROC AUC (cross-validation) | ROC AUC (test) | Accuracy | Precision | Recall | F1 |
+| --- | --- | --- | --- | --- | --- | --- |
+| **XGBoost (used)** | **0.867** | **0.860** | 0.849 | 0.710 | 0.488 | 0.579 |
+| Logistic Regression | 0.859 | 0.850 | 0.849 | 0.715 | 0.480 | 0.575 |
+| Random Forest | 0.856 | 0.850 | 0.850 | 0.749 | 0.445 | 0.558 |
+| Decision Tree | 0.826 | 0.828 | 0.831 | 0.645 | 0.459 | 0.536 |
+| KNN | 0.802 | 0.800 | 0.829 | 0.702 | 0.342 | 0.460 |
+| Naive Bayes | 0.788 | 0.778 | 0.711 | 0.400 | 0.725 | 0.516 |
 
-The best models are close: Logistic Regression is nearly as good as XGBoost.
+XGBoost leads, but Logistic Regression is close behind.
 
-**Threshold.** At the usual 0.5 cut-off XGBoost finds 46% of vaccinated respondents. The web app uses **0.25**, chosen by cross-validation on the training rows. On the test rows it finds 68%, with precision falling to 53% (F1 0.594).
+**Threshold.** At the usual 0.5 cut-off the model finds 49% of vaccinated respondents. The web app uses **0.30**, chosen by cross-validation on the training rows. On the test rows it finds 68%, with precision falling from 71% to 57% (F1 0.620). Cut-offs from 0.25 to 0.35 give almost the same F1.
+
+**The percentage is close to reality.** Among test respondents scored 50-75%, 58% were vaccinated (average score 62%); in the other score bands the two differ by a point at most.
+
+**For the web app.** It asks every question. On the 2,363 test respondents who answered every question, ROC AUC is 0.862.
 
 ## Method
 
-- Data: `h1n1_vaccine_prediction.csv`, 26,707 responses, 32 inputs.
-- Rows are split 80/20 first. Missing values are then filled using the training rows only (health insurance is missing for 46%).
-- Categories are one-hot encoded and the inputs scaled.
+- Data: `h1n1_vaccine_prediction.csv`, 26,707 responses, 32 inputs, split 80/20 before anything else.
+- **Unanswered questions are recorded.** 46% gave no health insurance answer, and 11% of them were vaccinated, against 32% of those who said they were insured. A `_missing` column marks such gaps before they are filled, using the training rows only.
+- XGBoost's depth and learning rate are chosen by cross-validation on the training rows.
 
 ## Limits
 
-- Survey answers from one country and one pandemic; they say little about other vaccines or places.
+- Part of the model's skill comes from which questions people skipped. That tells us about the survey, not about health, and the web app cannot use it.
+- Opinions and behaviour were collected after the vaccine was on offer, so they may be results of getting vaccinated as much as reasons for it.
+- One country and one pandemic.
 - Inputs include race, sex and income. A real system would need a fairness review before using them.
-- The percentage is the model's score and has not been checked for calibration.
 
 ## Run it
 

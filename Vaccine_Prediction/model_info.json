@@ -1,5 +1,6 @@
 {
-  "threshold": 0.25,
-  "roc_auc": 0.827,
+  "threshold": 0.3,
+  "roc_auc": 0.86,
+  "roc_auc_answered": 0.862,
   "rows": 26707
 }

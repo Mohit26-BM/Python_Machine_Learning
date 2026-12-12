@@ -24,6 +24,7 @@ FEATURE_COLUMNS_PATH = HERE / "feature_columns.json"
 # Same NYC bounding box used when cleaning the training data.
 LON_RANGE = (-74.3, -73.7)
 LAT_RANGE = (40.5, 40.9)
+DATA_YEARS = (2009, 2015)
 
 
 def haversine_km(lon1, lat1, lon2, lat2):
@@ -132,6 +133,8 @@ def main():
         X, distance_km = build_feature_row(details, feature_columns)
 
         predicted_fare = model.predict(X)[0]
+        if not DATA_YEARS[0] <= details["pickup_dt"].year <= DATA_YEARS[1]:
+            print(f"Note: the model only knows fares from {DATA_YEARS[0]} to {DATA_YEARS[1]}.")
 
         print(f"\nTrip distance: {distance_km:.2f} km", flush=True)
         print(f"Predicted fare: ${predicted_fare:.2f}\n", flush=True)

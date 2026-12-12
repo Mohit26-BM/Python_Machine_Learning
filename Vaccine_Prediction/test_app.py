@@ -13,7 +13,7 @@ def post(body):
 
 def test_page_shows_the_saved_model_facts():
     page = web.app.test_client().get("/").get_data(as_text=True)
-    assert f"{web.MODEL_INFO['rows']:,}" in page and str(web.MODEL_INFO["roc_auc"]) in page
+    assert f"{web.MODEL_INFO['rows']:,}" in page and str(web.MODEL_INFO["roc_auc_answered"]) in page
 
 
 def test_doctor_recommendation_raises_the_estimate():

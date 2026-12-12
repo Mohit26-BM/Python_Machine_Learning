@@ -12,7 +12,7 @@ On 9,636 trips the models never saw:
 | Random Forest | 4.17 | 2.17 | 0.797 |
 | **XGBoost (used)** | **3.94** | **2.01** | **0.819** |
 
-On average the XGBoost estimate is about $2 away from the real fare. Distance is by far the strongest input.
+On average the XGBoost estimate is about $2 away from the real fare. Distance is by far the strongest input. The order is the same across five different splits of the data (XGBoost RMSE 3.98, Random Forest 4.11, Linear Regression 4.32), though the gaps are small.
 
 ## Method
 
@@ -24,7 +24,9 @@ On average the XGBoost estimate is about $2 away from the real fare. Distance is
 ## Limits
 
 - Straight-line distance is not the route driven, and there is no traffic, toll or airport flat-rate information.
-- The data covers 2009 to 2015; fares have changed since.
+- The data covers 2009 to 2015; fares have changed since. The model cannot extrapolate to other years.
+- Flat airport fares show up in the data, but the model is not told which trips they are.
+- Some trips of under 50 metres have large fares, probably because of location errors. They are kept.
 
 ## Run it
 
